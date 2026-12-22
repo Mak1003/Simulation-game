@@ -1,8 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
  <title>Tilt Otter</title>
- <path fill="#0a1830" d="M5 1h6v1h2V1h2v1h1v4h-1v5h-1v1h-2v1h-2v1H6v-1H4v-1H2v-1H1V6H0V2h1V1h2v1h2z"/>
- <path fill="#d37d41" d="M5 2h6v1h2v2h1v5h-2v1H4v-1H2V5h1V3h2zM1 2h2v2H1zM13 2h2v2h-2z"/>
- <path fill="#ffdeb0" d="M6 7h4v1h2v1h1v2h-2v1H5v-1H3V9h1V8h2z"/>
- <path fill="#0a1830" d="M4 5h2v3H4zM10 5h2v3h-2zM7 7h2v2H7zM6 9h1v1H6zM9 9h1v1H9z"/>
- <path fill="#fff" d="M4 5h1v1H4zM10 5h1v1h-1z"/>
+ <path fill="#08152d" d="M6 0h4v1h2v1h1v2h1v1h2v5h-1v2h-1v2h-2v1h-2v1H6v-1H4v-1H2v-2H1v-2H0V6h2V4h1V2h1V1h2z"/>
+ <path fill="#ff720c" d="M6 1h4v1h2v1h1v2H8v1H3V4h1V3h1V2h1z"/>
+ <path fill="#ffcd79" d="M5 2h2v1H5zM3 4h3v1H3z"/>
+ <path fill="#08152d" d="M7 3h4v3H7z"/>
+ <path fill="#fff0c6" d="M8 4h2v1H8z"/>
+ <path fill="#d16d37" d="M2 7h5V6h7v2H2zM1 7h1v2H1zM14 6h1v2h-1zM2 11h2v2H3v-1H2zM12 11h2v1h-1v1h-1z"/>
+ <path fill="#fff0cd" d="M4 11h3v1h2v-1h3v2h-2v1H6v-1H4zM5 7h1v1H5zM10 6h2v1h-2z"/>
+ <path fill="#02d9e5" d="M3 9h1V8h2v1H5v1H3zM10 9h1V8h2v1h-1v1h-2z"/>
+ <path fill="#08152d" d="M6 12h1v1H6zM9 12h1v1H9z"/>
 </svg>

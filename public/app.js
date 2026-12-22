@@ -57,7 +57,7 @@ function setMotion(){
  animate(prefs.motion)
 }
 function hud(){
- $('hud').innerHTML=`<div class="brand" role="img" aria-label="Tilt Otter"><img class="otter-mark" src="otter.svg#portrait" alt=""><span class="title">TILT <span>OTTER</span></span></div>
+ $('hud').innerHTML=`<div class="brand" role="img" aria-label="Tilt Otter"><img class="otter-mark" src="otter-pixel.svg" alt=""><span class="title">TILT <span>OTTER</span></span></div>
  <nav class="row controls">
  ${btn('guide',icon('book')+'<span>How to play</span>','hudbtn guide','aria-label="How to play"')}
  ${btn('sound',icon(prefs.sound?'speaker':'mute'),'hudbtn',`title="Turn sound ${prefs.sound?'off':'on'}" aria-label="Sound" aria-pressed="${prefs.sound}"`)}
@@ -154,7 +154,7 @@ async function refresh(){
 function guide(){
  modalPage='guide'
  show('How to play',`
- <div class="guide-intro"><img src="otter.svg" alt="A brown otter in a navy suit with a gold tie and briefcase"><div><h3>Tilt Otter</h3><div class="small">An International Trade Simulator</div><p>Learn the trade. Build your empire.</p></div></div>
+ <div class="guide-intro"><img src="otter.svg" alt="Tilt Otter tips teal sunglasses and carries a tiny orange shipping container"><div><h3>Tilt Otter</h3><div class="small">An International Trade Simulator</div><p>Learn the trade. Build your empire.</p></div></div>
  <p>Grow a trading business using virtual money. Your port, customers and contracts are fictional. Use an invented name. Nothing here files a real form or moves money.</p>
  <div class="note"><h3>1. Set up your business</h3><p>Choose a country, home port and character. Traders own goods. Sales agents introduce customers and earn a fee. Complete five guided steps before taking orders.</p></div>
  <div class="note"><h3>2. Price a deal</h3><p>Compare costs, shipment terms and the date you get paid. An import buys from an overseas supplier for a local customer. An export sources goods locally for a foreign buyer.</p></div>
@@ -393,7 +393,9 @@ function activeDeal(){
   <h2>${d.product}</h2><p class="small">${d.from} → ${d.to} · ${d.term.short}</p>`
  if(d.stage===4){
    const next=E.level({...s,history:[d,...s.history]})
-   return header+`<div class="note"><h3>Trade complete!</h3>
+   return header+`<div class="note settlement">
+    ${d.net>0&&!d.loss?'<img src="otter.svg" alt="">':''}
+    <h3>Trade complete!</h3>
     <p>${d.agent?'Commission earned':'Realized profit'} <strong class="${d.net>=0?'mint':'negative'}">${signed(d.net)}</strong></p>
     ${d.loss?'<p class="negative">The buyer only paid 80%. The remaining amount was written off in this credit-risk scenario.</p>':''}
     <p class="small">Expected ${signed(d.profit)} · Difference ${signed(E.round(d.net-d.profit))}</p></div>

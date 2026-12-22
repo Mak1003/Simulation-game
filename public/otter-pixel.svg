@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 32" width="400" height="320" shape-rendering="crispEdges">
+  <title>Tilt Otter winking over teal shades</title>
+  <g fill="#08152d">
+    <!-- Ears and cinnamon fur -->
+    <path d="M7 11h27v1h3v1h2v2h1v4h-1v2h-2v1h-1v4h-2v2h-2v1h-2v1h-3v1h-4v1h-8v-1h-4v-1H8v-2H6v-2H5v-3H3v-1H1v-2H0v-5h1v-2h2v-1h4z"/>
+    <path fill="#cd6a37" d="M3 14h5v7H3v-1H2v-5h1zM33 13h3v1h1v1h1v4h-1v1h-4z"/>
+    <path fill="#ffcf8a" d="M2 15h1v-1h2v1H3v2H2zM35 13h1v1h1v1h-2z"/>
+    <path fill="#6e3028" d="M4 16h3v4H3v-3h1zM34 15h2v1h1v2h-1v1h-2z"/>
+    <path d="M4 15h3v7H5v-3H4zM33 12h2v3h1v6h-3z"/>
+    <path fill="#a3452b" d="M7 13h25v2h1v1h1v3h1v5h-1v1h-1v2h-3v1h-3v1h-4v1h-8v-1h-4v-1H9v-2H7v-3H6v-6h1z"/>
+    <path fill="#d97941" d="M9 11h22v1h1v2h1v2h1v5h1v2h-2v2h-3v1H11v-1H8v-3H7v-5h2z"/>
+    <!-- Watch cap with a wave patch -->
+    <path d="M4 18v-6h1V9h2V6h1V4h2V2h3V1h4V0h6v1h4v1h3v2h2v2h2v2h1v5h-2v1H22v1h-9v1H9v2z"/>
+    <path fill="#ee4a11" d="M6 13h1V9h2V6h1V5h2V3h3V2h10v1h3v2h2v1h2v3h1v3H21v1h-8v1H9v1H6z"/>
+    <path fill="#ff8619" d="M9 10V7h1V5h2V4h2V3h3V2h6v1h4v1h2v2h-6v1h-6v1h-4v1h-2v1z"/>
+    <path fill="#b23318" d="M13 9V6h1V5h1V4h1v2h-1v3zM18 3h1v5h-1zM22 3h1v1h1v2h-1V5h-1zM26 4h1v1h1v1h-2z"/>
+    <path d="M6 12v-2h3V9h3V8h4V7h5V6h6V5h4v2h-4v1h-6v1h-5v1h-4v1H9v1z"/>
+    <path fill="#ff7a0b" d="M6 12h3v-1h3v-1h4V9h5V8h6V7h4v1h1v1h1v2H21v1h-8v1H9v1H6z"/>
+    <path fill="#b63216" d="M8 12h1v3H8zM11 11h1v3h-1zM14 10h1v3h-1zM28 7h1v4h-1zM31 8h1v3h-1z"/>
+    <path fill="#ffdc96" d="M9 8h1V6h1V5h1V4h2v1h-1v1h-1v1h-1v1H9zM6 12h2v1H6zM9 11h2v1H9zM12 10h2v1h-2zM15 9h3v1h-3z"/>
+    <path d="M18 8h4V7h5v5h-4v1h-5z"/>
+    <path fill="#fff0c9" d="M19 11h1v-1h1V9h2v1h2V9h1v2h-3v-1h-2v1h-1v1h-1z"/>
+    <!-- One eyebrow raised, cream cheeks and whiskers -->
+    <path fill="#ffcf83" d="M10 23h5v-1h12v1h4v1h1v3h-2v1h-3v1h-3v1h-9v-1h-3v-1h-2v-1H9v-3h1z"/>
+    <path fill="#ffedc6" d="M11 24h4v-2h11v1h3v1h2v3h-4v1h-3v1h-9v-1h-3v-1h-2v-2h1zM10 16v-1h4v1h2v1h-3v-1zM24 16v-1h2v-1h3v1h-2v1h-1v1h-1v-1z"/>
+    <path d="M10 17h7v1h1v2h-7v-2h-1zM26 18v-1h2v-1h3v1h-2v1z"/>
+    <path fill="#fff6d9" d="M12 18h2v2h-2zM15 18h1v1h-1z"/>
+    <!-- Frames and reflected sea -->
+    <path d="M5 20h8v-1h7v-1h7v-1h7v2h-1v3h-1v1h-2v1h-6v-1h-1v-1h-1v2h-1v2h-1v-2h-1v-1h-1v-1h-1v2h-1v1H9v-1H8v-1H7v-1H5z"/>
+    <path fill="#09597b" d="M9 21h7v2h-2v1H9zM24 20h4v-1h4v2h-2v1h-5z"/>
+    <path fill="#00e0e9" d="M9 23h1v-1h1v-1h2v1h-1v1h-1v1H9zM13 23v-1h1v-1h1v1h-1v1zM25 22v-1h1v-1h1v-1h2v1h-1v1h-1v1zM29 21v-1h1v-1h1v1h-1v1z"/>
+    <path fill="#fff5d9" d="M7 20h2v1H7zM31 18h2v1h-2zM19 19h3v1h-3z"/>
+    <path d="M15 26h1v1h3v-1h1v-1h1v1h3v-1h1v-1h1v3h-1v1h-3v-1h-3v1h-4zM1 24h6v1H1zM3 27h3v-1h2v1H6v1H3zM34 22h5v1h-5zM34 24h4v1h2v1h-2v-1h-4zM33 26h3v1h2v1h-2v-1h-3z"/>
+    <path fill="#f66b45" d="M23 27h2v-1h1v1h-1v1h-2z"/>
+    <path fill="#c36636" d="M12 26h1v1h-1zM28 25h1v1h-1zM29 26h1v1h-1z"/>
+  </g>
+</svg>

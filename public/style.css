@@ -44,9 +44,11 @@ small,.small{font-size:14px;line-height:1.45}
 .brand .title{-webkit-text-stroke:5px #091933;paint-order:stroke fill;text-shadow:0 2px #08172d,2px 0 #08172d,-2px 0 #08172d,0 -2px #08172d}
 .brand .title{word-spacing:-.53em}
 .brand .title span{color:#ffcb3c}
-.otter-mark{width:2.22em;height:1.665em;flex:none;margin:-.17em .34em 0 0;transform:rotate(-7deg);image-rendering:pixelated}
+.otter-mark{width:clamp(60px,2.6em,80px);height:auto;flex:none;margin:-.35em .32em -.24em 0;image-rendering:pixelated}
 .guide-intro{display:flex;align-items:center;gap:20px}
-.guide-intro img{flex:none;width:clamp(78px,22vw,116px);height:auto;image-rendering:pixelated}
+.guide-intro img{flex:none;width:clamp(88px,25vw,150px);height:auto}
+.settlement{display:flow-root}
+.settlement img{float:right;width:clamp(65px,19vw,96px);height:auto;margin-left:10px}
 .guide-intro h3{font:normal 40px/.95 Jersey,monospace;color:var(--gold);text-shadow:0 3px var(--ink)}
 .guide-intro .small{margin-top:4px;color:#abc7df}
 .guide-intro p{margin-top:10px;color:#fff8e3;font-weight:700}
@@ -250,6 +252,7 @@ details p{margin-top:9px}
  .locator .sprite{width:14px;height:16px}
  #hud{padding-top:17px}
  .brand{font-size:clamp(14px,4.3vw,24px);filter:drop-shadow(0 2px #091933)}
+ .otter-mark{width:clamp(40px,2.4em,55px)}
  .brand .title{-webkit-text-stroke:3px #091933}
  .hudbtn,.hudbtn.guide{width:37px;min-width:37px;height:37px;padding:0;font-size:16px;border-width:2px;border-radius:4px}
  .hudbtn.guide .icon{width:18px;height:18px}
