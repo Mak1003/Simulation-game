@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1d34">
+<meta name="description" content="Learn the trade. Build your empire. Start an import-export business or earn commissions as an agent in Tilt Otter, a pixel-art trading simulator.">
+<title>Tilt Otter · An International Trade Simulator</title>
+<link rel="preload" as="image" href="harbor.png">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/jersey-10-latin-400-normal.woff2">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="favicon.svg?tilt-otter" type="image/svg+xml">
+</head>
+<body>
+<div id="world" aria-hidden="true"><div id="scene"><canvas id="animation"></canvas></div></div>
+<header id="hud"></header>
+<div id="pin"></div>
+<main id="game"></main>
+<footer id="tape" aria-label="Market ticker"></footer>
+<dialog id="modal" aria-labelledby="modalTitle"></dialog>
+<div role="status" id="toast"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
