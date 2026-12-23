@@ -118,7 +118,7 @@ try {
    assert(!C.apply(player))
  }
  console.log('All 12 business application paths passed.')
- const career=()=>({...E.newGame({role:'trader',country:'US',city:'Port Azure'},'real'),docs:5})
+ const career=()=>({...E.newGame({role:'trader',country:'US',city:'Port Azure'},'real'),docs:5,company:'Dock LLC'})
  const active=career()
  const before=E.offer(active,feed,1)
  assert(E.begin(active,before))
@@ -131,7 +131,7 @@ try {
  C.initCareer(active)
  assert(!C.payLivingCosts(active))
  assert(C.borrow(active,5000))
- assert(!C.repay(active))
+ assert(!C.repay(active,active.cash+1))
  assert(!C.transfer(active,1))
  E.advance(active,feed)
  E.advance(active,feed)
@@ -146,10 +146,10 @@ try {
  assert(!C.transfer(active,1.111))
  assert(C.transfer(active,1000))
  const wallet=active.life.wallet
- const issued=active.loan.issued
+ const {issued,apr}=active.loan
  current+=issued+90*E.day-E.now(active)
  const debt=C.payoff(active)
- assert.equal(debt.interest,E.round(5000*(.12*90+.06*30)/365))
+ assert.equal(debt.interest,E.round(5000*(apr*90+.06*30)/365))
  assert(debt.late)
  assert(C.payLivingCosts(active))
  assert.equal(active.life.wallet,wallet-3*C.household(active).total)
@@ -157,8 +157,9 @@ try {
  const reputation=active.life.reputation
  assert(C.repay(active))
  assert(!C.repay(active))
- assert.equal(active.life.reputation,reputation-5)
- assert.equal(active.cash,E.round(50000+before.profit-1000-debt.interest))
+ assert.equal(active.life.reputation,reputation-10)
+ assert.equal(debt.fee,50)
+ assert.equal(active.cash,E.round(50000+before.profit-1000-debt.interest-debt.fee))
  assert.equal(active.cash,E.round(50000+active.ledger.reduce((n,t)=>n+t.amount,0)))
  console.log('Old save, interest, loan, wallet, reputation and cash separation passed.')
 
@@ -232,3 +233,163 @@ try {
  Date.now=old
  Math.random=random
 }
+
+import * as B from './public/credit.js'
+import {sky,clockChoices,season} from './public/weather.js'
+import {bankUI} from './public/bank.js'
+
+try{
+ Date.now=()=>current
+ const company=()=>({...E.newGame({role:'trader',country:'US',city:'Port Azure'},'real'),docs:5,company:'Dock LLC'})
+ const settle=(p,quote)=>{
+   assert(E.begin(p,quote))
+   for(let i=0;i<4;i++){E.skip(p);E.advance(p,feed)}
+   assert.equal(p.deal.stage,4)
+   E.advance(p,feed)
+   return p.history[0]
+ }
+ for(let i=0;i<E.products.length;i++){
+   let p=company()
+   const list=E.offer(p,feed,i)
+   assert(!X.haggle(p,i,0,'accept'))
+   assert(X.haggle(p,i,0,9))
+   assert(!p.haggles[i+'-0'].closed)
+   const offered=p.haggles[i+'-0'].counter
+   p=JSON.parse(JSON.stringify(p))
+   assert(!X.haggle(p,i,0,9))
+   assert(X.haggle(p,i,0,'accept'))
+   assert(!X.haggle(p,i,0,5))
+   const quoted=E.offer(p,feed,i)
+   assert.equal(quoted.quote.discountBid,offered)
+   assert.equal(E.offer(p,feed,i,1,1,1,{supplier:1}).quote.discountBid,0)
+   if(offered){
+     assert(quoted.profit>list.profit)
+     assert.equal(quoted.gross,list.gross)
+     assert(quoted.importDeal?quoted.inv<list.inv:quoted.local<list.local)
+   }
+   const result=settle(p,quoted)
+   assert.equal(result.quote.discountBid,offered)
+   assert.equal(result.net,quoted.profit)
+   assert.deepEqual(p.haggles,{})
+ }
+ const firm=company()
+ assert(X.haggle(firm,1,1,2))
+ assert.equal(firm.haggles['1-1'].agreed,0)
+ assert(X.haggle(firm,0,1,9))
+ assert(X.haggle(firm,0,1,2))
+ assert.equal(firm.haggles['0-1'].agreed,2)
+ firm.financeQuote={id:0,size:1,pay:2,service:0,options:{supplier:1,box:1}}
+ const contract=E.offer(firm,feed,0,1,2,0,firm.financeQuote.options)
+ const evidence=bankUI({}).support(firm,feed,'stock','saved')
+ assert.equal(evidence.budget,contract.invoice)
+ assert(!B.borrow(firm,contract.invoice+.01,'stock',evidence))
+ assert(B.borrow(firm,contract.invoice,'stock',evidence))
+ assert(E.begin(firm,contract))
+ assert(!firm.financeQuote)
+ assert(!X.haggle(firm,0,0,2))
+ assert.equal(B.availableForDebt(firm),E.round(firm.cash-contract.invoice-contract.logistics-contract.duty-contract.tax))
+ const reserve=company()
+ assert(B.borrow(reserve,5000))
+ const order=E.offer(reserve,feed,0,1,2)
+ assert(C.transfer(reserve,E.round(reserve.cash-order.required)))
+ assert(E.begin(reserve,order))
+ assert.equal(B.availableForDebt(reserve),0)
+ assert(!B.repay(reserve,1))
+ console.log('Twelve vendor offers, negotiated invoices, quote evidence and reserves passed.')
+
+ const p=company()
+ assert(!B.borrow(p,1,'personal'))
+ assert(!B.borrow(p,1,'freight'))
+ assert(!B.borrow({...p,role:'agent'},100,'stock',{budget:500}))
+ assert(!B.borrow({...p,company:''},10))
+ assert(!B.borrow({...p,history:[{net:-2},{net:-1},{net:-1}]},1))
+ assert(!B.borrow(p,B.creditTerms(p).limit+.01))
+ const apr=B.creditTerms(p).apr
+ p.life.wallet=-1
+ assert.equal(B.creditTerms(p).apr,E.round(apr+.02))
+ assert(C.transfer(p,1))
+ assert(B.borrow(p,5000))
+ assert(!C.transfer(p,50000))
+ assert.equal(B.drawable(p),49999)
+ current+=10*E.day
+ const first=B.payoff(p)
+ assert(B.repay(p,E.round(1000+first.interest)))
+ assert.equal(p.loan.amount,4000)
+ current+=50*E.day
+ assert.equal(B.payoff(p).interest,E.round(4000*apr*50/365))
+ assert(!B.syncCredit(p))
+ assert(B.repay(p))
+ assert.equal(p.credit.score,725)
+ assert.equal(p.credit.repaid,1)
+ const arrears=company()
+ assert(B.borrow(arrears,5000))
+ current+=60*E.day+1
+ assert(B.syncCredit(arrears))
+ assert.equal(arrears.credit.score,685)
+ assert(!C.transfer(arrears,100))
+ current+=30*E.day-1
+ assert(B.syncCredit(arrears))
+ assert.equal(B.payoff(arrears).fee,50)
+ assert(B.repay(arrears,20))
+ assert.equal(B.payoff(arrears).fee,30)
+ assert(B.repay(arrears,30))
+ assert.equal(B.payoff(arrears).fee,0)
+ current+=30*E.day
+ assert(B.syncCredit(arrears))
+ assert.equal(arrears.loan.level,3)
+ assert(B.repay(arrears))
+ assert(!B.borrow(arrears,100))
+ current+=30*E.day
+ assert(B.borrow(arrears,100))
+ const overdue=company()
+ // A pre-upgrade loan can cross every stage in a single offline period.
+ delete overdue.credit
+ overdue.loan={amount:5000,apr:.12,issued:current,due:current+60*E.day}
+ overdue.cash+=5000
+ current+=150*E.day
+ C.initCareer(overdue)
+ assert.equal(overdue.loan.level,4)
+ assert.equal(overdue.credit.score,540)
+ assert.equal(overdue.credit.defaults,1)
+ assert.equal(overdue.life.reputation,10)
+ assert.equal(overdue.credit.late,1)
+ const restored=C.initCareer(JSON.parse(JSON.stringify(overdue)))
+ assert(!B.syncCredit(restored))
+ assert.deepEqual(restored,overdue)
+ const payment=settle(restored,E.offer(restored,feed,1))
+ assert(payment.net>0)
+ assert.equal(payment.collected,E.round(payment.net*.3))
+ assert.equal(restored.cash,E.round(55000+payment.net-payment.collected))
+ assert.equal(restored.loan.paid,payment.collected)
+ assert(B.repay(restored))
+ assert.equal(restored.credit.blockedUntil,E.now(restored)+90*E.day)
+ assert(!B.borrow(restored,1))
+ current+=90*E.day
+ assert(!B.borrow(restored,1))
+ for(let n=0;n<15;n++)settle(restored,E.offer(restored,feed,1))
+ assert.equal(restored.credit.score,600)
+ assert(B.borrow(restored,100))
+ console.log('Underwriting, partial repayment, arrears, collections, recovery and loan migration passed.')
+
+ assert.equal(season('AU',1),'Summer')
+ assert.equal(season('US',1),'Winter')
+ assert.equal(season('IN',7),'Monsoon')
+ assert.equal(season('SG',12),'NE monsoon')
+ const inPort={country:'IN'}
+ assert.equal(sky(inPort,Date.parse('2026-12-24T17:30Z')).time,'23:00')
+ assert.equal(sky(inPort,Date.parse('2026-12-24T17:30Z')).phase,'night')
+ assert.equal(sky(inPort,Date.parse('2026-05-31T18:30Z')).kind,'rain')
+ for(const country of Object.keys(countries)){
+  for(const start of ['2026-03-08T01:30Z','2026-10-31T23:20Z','2026-12-31T20:15Z']){
+   current=Date.parse(start)
+   const timed={...company(),country}
+   const choices=clockChoices(timed)
+   for(const [,t] of choices)assert(t>current)
+   assert.deepEqual(choices.slice(0,4).map(([,t])=>sky(timed,t).phase),['dawn','day','dusk','night'])
+   const next=sky(timed,choices[4][1])
+   assert.equal(next.time,'12:00')
+   assert.notEqual(next.season,sky(timed).season)
+  }
+ }
+ console.log('Six port clocks, daylight saving, time jumps and seasonal transitions passed.')
+}finally{Date.now=old}

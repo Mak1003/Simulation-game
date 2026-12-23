@@ -1,0 +1,104 @@
+/* Lighting is behind the controls. The sun, lamps and particles share a single canvas. */
+#sky-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated}
+.destination,.booth,#walker{z-index:1}
+body[data-season=winter]{--sky:#b4deff;--season:#a3d9ff}
+body[data-season=autumn]{--season:#ffac64}
+body[data-season=rain],body[data-season=cool]{--season:#83d8ef}
+body[data-season=summer]{--season:#ffda6b}
+body[data-season=spring]{--season:#ffb6ce}
+.playing[data-phase=night] .command,.playing[data-phase=night] .market-bar{background:linear-gradient(#212e56,#0c1535)}
+.playing[data-phase=dawn] .command,.playing[data-phase=dusk] .command{background:linear-gradient(#493450,#21233f)}
+.playing .command,.market-bar{position:relative;box-shadow:inset 0 2px var(--season)}
+.playing .local-time{display:block;color:var(--season);font-size:14px;font-weight:700;line-height:1.15}
+.playing .time{min-width:125px}
+.bank-notice{position:absolute;right:2%;bottom:calc(100% + 11px);background:#172c48;border:2px solid #ffe087;color:#ffdc7b;padding:6px 10px;box-shadow:0 3px var(--ink);border-radius:4px;font-size:14px}
+.bank-notice.late{background:#69253d;border-color:#ff9d96;color:#fff1e4}
+.shopping #game{display:flex;flex-direction:column;padding:0 0 var(--footer);align-items:stretch;justify-content:flex-start}
+#bazaar{position:relative;isolation:isolate;height:calc(100svh - var(--footer) - 86px);min-height:max(525px,41vw);width:100%;overflow:hidden}
+#bazaar .scenery{position:absolute;inset:0;background:url(market.png) center / 100% 100%;image-rendering:pixelated}
+.booth{position:absolute;width:29.4%;height:34%;left:calc(var(--x) - 14.7%);top:var(--y);align-items:flex-start}
+.booth span{position:relative;top:0;display:flex;align-items:center;gap:10px;border:3px solid #0b192c;box-shadow:inset 0 0 0 2px #6082a4,0 4px #0c1b34;border-radius:5px;background:#142c48;color:#fff4df;text-shadow:0 2px #0a172a;font:clamp(22px,2vw,35px)/1 Jersey;padding:6px 12px 8px}
+.booth small{font:600 12px/1.2 Plex;letter-spacing:1px;text-transform:uppercase}
+.booth .out{color:var(--gold)}
+.booth .in{color:#7fe0ff}
+.booth:hover span,.booth:focus-visible span{color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold),0 4px #0c1b34}
+.market-bar{background:#142d4b;border-top:4px solid var(--ink);height:86px;display:flex;align-items:center;gap:24px;padding:8px 3vw}
+.market-bar .secondary{white-space:nowrap}
+.market-bar h2{font-size:32px}
+.market-wallet{max-width:15vw;overflow:hidden}
+.market-wallet .meta{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.market-wallet b{font:28px/1.1 Jersey}
+.portrait{flex:none;width:96px;aspect-ratio:1;border:3px solid var(--ink);border-radius:6px;box-shadow:0 0 0 2px #7598b0;background:url(market.png) var(--px) var(--py) / 750% auto no-repeat}
+.vendor{gap:18px;align-items:start}
+.vendor h3{color:#ffdd83}
+.vendor p{margin-top:5px}
+.scorebox{padding:16px;background:#142d4b;border:2px solid #4b6b8b;border-radius:6px}
+.scorebox .between{font-size:17px}
+.scorebox strong{font:32px/1 Jersey;white-space:nowrap}
+.scorebox p{margin-top:8px}
+.scoretrack{height:10px;margin:12px 0;position:relative;border:2px solid var(--ink);background:linear-gradient(90deg,#e16168 50%,#fbbe43 50% 63%,#31c296 63% 75%,#8aefba 75%)}
+.scoretrack i{display:block;position:absolute;transform:translateX(-50%);top:-6px;height:18px;width:7px;border:2px solid #0d192c;background:white}
+.repayment{display:flex;gap:8px;align-items:end}
+.repayment .entry{min-height:42px;padding:6px 10px}
+.repayment button{flex:none}
+#loan-error:empty{display:none}
+@media(max-width:1100px){
+ .market-bar{gap:12px;padding:8px 2vw}
+ .market-bar p{display:none}
+ .market-bar .secondary{padding:8px;font-size:14px}
+ .market-bar h2{font-size:27px}
+ .booth span{font-size:23px}
+ .booth small{font-size:11px}
+}
+@media(min-width:851px) and (min-aspect-ratio:1/1) and (max-height:810px){
+ .shopping #hud{padding-top:9px}
+ .shopping .brand{font-size:clamp(18px,1.85vw,22px)}
+ .shopping .hudbtn{height:39px;min-width:39px}
+ .booth span{padding:4px 10px 6px;font-size:clamp(20px,1.9vw,25px)}
+}
+@media(max-width:850px),(max-aspect-ratio:1/1){
+ .shopping #game{padding-top:70px;background:#122640}
+ .shopping #hud,.exploring[data-phase=night] #hud{height:70px;background:linear-gradient(#183352,#123253)}
+ #bazaar{height:auto;aspect-ratio:1.2;min-height:0;flex:auto;max-height:111vw}
+ .booth span{padding:3px 6px 5px;gap:2px;flex-direction:column;font-size:clamp(16px,4.6vw,23px);border-width:2px;box-shadow:inset 0 0 0 1px #7190ad,0 2px #0c1b34}
+ .booth small{font-size:10px;line-height:1}
+ .market-bar{height:auto;flex:1;align-content:center;display:grid;gap:13px 9px;grid-template-columns:1fr 1fr 1fr;padding:18px 4vw}
+ .market-bar .grow{grid-row:1;grid-column:1/3}
+ .market-bar p{display:block}
+ .market-wallet{grid-row:1;grid-column:3;text-align:right;max-width:100%}
+ .market-wallet b{font-size:24px}
+ .market-bar .secondary{white-space:normal;gap:5px;min-width:0;line-height:1.1;font-size:14px;padding:5px}
+ .market-bar .secondary.gold{grid-column:1/-1}
+ .market-bar .secondary .icon{width:14px}
+ .market-bar .local-time{font-size:13px}
+ .bank-notice{font-size:12px;bottom:calc(100% + 6px);padding:4px 6px}
+ .playing .time{min-width:0}
+ .playing .local-time{font-size:12px;max-width:104px}
+ .portrait{width:68px}
+ .vendor{gap:12px}
+}
+@media(max-width:480px){
+ .booth span{top:-4%;min-width:75px}
+ .market-bar .secondary .icon{display:none}
+ .market-bar h2{font-size:28px}
+ .market-bar p{font-size:13px}
+ .market-wallet b{font-size:22px}
+ .market-wallet .meta{font-size:11px}
+ .vendor p{font-size:14px}
+ .vendor h3{font-size:17px}
+ .scorebox{padding:12px}
+ .scorebox .between{font-size:15px}
+ .scorebox strong{font-size:27px}
+ .command .time{max-width:95px}
+}
+@media(max-width:360px){
+ .market-bar{gap:10px 6px;padding:12px 8px}
+ .market-bar .secondary{font-size:13px}
+ .market-wallet b{font-size:20px}
+ .playing .local-time{font-size:11px}
+ .command .time{max-width:80px}
+}
+@media(max-width:355px),(max-width:480px) and (max-height:670px){
+ .booth span{top:-11%;padding-block:2px;gap:0}
+ .booth span:has(.out){top:-18%}
+}

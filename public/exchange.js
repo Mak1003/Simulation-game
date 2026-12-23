@@ -12,7 +12,7 @@ export const containers=[
  {name:'40 ft · FCL',cube:58,kg:26500,days:0}
 ]
 // Conservative usable space and payload per dry box. Cubic metres, kilograms per lot.
-const packing=[[12,1650],[4,580],[10,1600],[9,1200],[8,5200],[21,3100]]
+const packing=[[12,1650],[4,580],[10,1600],[9,1200],[8,5200],[21,3100],[11,1480],[7,2450],[16,2520],[13,1160],[6,4100],[25,3800]]
 export function load(id,size,box){
  const [v,w]=packing[id],cube=v*size,kg=w*size
  const c=containers[box]
@@ -47,8 +47,32 @@ export function negotiate(s,id,buyer,ask){
 }
 export function contacts(s,id,partner,imports,options){
  const {supplier=0,buyer=0,box=0}=options
- const bid=s.bids[id+'-'+buyer]
- return {buyer,supplier,box,bid,sellerName:supplier?alternates[id]:imports?partner:localSuppliers[id],
- buyerName:buyer?distributors[id]:imports?localBuyers[id]:partner,
- lead:supplier?5:0,discount:supplier ? .04 : 0,premium:(buyer ? .035 : 0)+(bid?.agreed||0)/100}
+ const bid=s.bids[id+'-'+buyer],type=id%6
+ const discountBid=s.haggles?.[id+'-'+supplier]?.agreed||0
+ return {buyer,supplier,box,bid,sellerName:supplier?alternates[type]:imports?partner:localSuppliers[type],
+ buyerName:buyer?distributors[type]:imports?localBuyers[type]:partner,
+ lead:supplier?5:0,discountBid,discount:1-(supplier ? .96 : 1)*(1-discountBid/100),premium:(buyer ? .035 : 0)+(bid?.agreed||0)/100}
+}
+
+// The vendor can meet the ask, counter once or hold at the list price.
+// A percentage follows this product and supplier through currency and lot changes.
+export function haggle(s,id,supplier,ask){
+ if(s.docs!==5||s.deal||!Number.isInteger(id)||id<0||id>=packing.length||![0,1].includes(supplier))return false
+ s.haggles??={}
+ const key=id+'-'+supplier
+ const last=s.haggles[key]
+ if(last?.closed)return false
+ if(ask==='accept'&&last){
+  last.agreed=last.counter
+  last.closed=true
+  return true
+ }
+ if(![2,5,9].includes(ask)||last&&ask>=last.ask)return false
+ const {supply}=cycle(s,id)
+ const cap=last?.cap??Math.min(9,Math.max(1,Math.floor(s.life.reputation/14)+2-Math.round(supply*70)-supplier))
+ const accepted=ask<=cap
+ const counter=accepted?ask:Math.max(0,cap-(last?0:1))
+ const closed=accepted||!!last||ask===2
+ s.haggles[key]={ask,cap,counter,closed,agreed:closed?counter:0}
+ return true
 }

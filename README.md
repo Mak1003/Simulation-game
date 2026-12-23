@@ -24,17 +24,34 @@ Choose **City map** on the opening screen to preview the seven locations. This t
 
 1. Choose a country and a fictional port, name your character and select Trader or Sales agent. Use invented names.
 2. Start at City Hall. Match records, register a business and confirm the local identifier. Open a business account at the Bank. Finish with a trader file at the Port or an agent agreement at the Office. Each step has a simulated review of 4 to 48 hours. Skip to the decision or explore while you wait.
-3. In the Market, compare buyers and suppliers for six products. The lower-cost supplier needs five extra days. The premium customer buys on 30-day credit. Negotiate one increase per buyer and product before closing your next shipment. High asks can lead to counteroffers. Demand and reputation affect the response.
-4. Choose payment terms, shared space (LCL) or 20- or 40-foot full containers (FCL), and a forwarder. Freight depends on service and capacity. Volume and payload determine the minimum number of full containers. The displayed estimates use conservative planning limits. Sign to lock the quote.
+3. Walk to one of six stalls in the Market. The top row offers stationery, travel goods and glassware for export. The bottom row offers imported textiles, ceramics and hardware for local resale. Each vendor has two products. Compare all twelve on the Trade board. Ask for a discount, accept a counteroffer or try a lower request. The slower supplier needs five days to prepare stock and offers 4% off before negotiation. Reputation and supply costs affect the offer. Negotiated percentages stay with the product and supplier until a shipment closes.
+4. Choose a buyer and try one price increase per buyer and product. The premium buyer pays on 30-day credit. Choose payment terms, shared space (LCL) or 20- or 40-foot full containers (FCL), and a forwarder. Freight depends on service and capacity. Volume and payload determine how many containers you need. Traders can take the proposed order to the bank for financing. Returning to an unsigned quote restores the choices at current prices. Sign to lock the quote.
 5. At the Warehouse, check the HS reference, packing list, invoice currency, units and total. View the shipment file to download a sample invoice. At the Port, arrange dispatch, track the sailing, check customs and confirm delivery.
 6. Reconcile payments at the Bank, then close the file at the Office to unlock new lots. The archive keeps original quotes and document records. The Ledger exports company cash movements as CSV.
 
 ## Time and money
 
-- Real time follows the device clock. Practice mode advances a day every five seconds, including time away. The speed can be changed in Settings. Skipping reviews, production, voyages, payment waits or market weeks advances rent and loan interest. Switch to real time before leaving a practice career for a long period.
+- Tap the time in the city or market, or open **Settings → City clock & seasons**. Wait for dawn, noon, dusk, night or the next season. Each country's ports use a representative time zone. Sunrise and sunset hours are approximate. Seasonal lighting, flowers, leaves, snow and monsoon rain follow the game calendar. Australia uses Southern Hemisphere seasons. India and Singapore have separate monsoon calendars. Turn animations off for still scenes.
+- Real time follows the device clock. Practice mode advances a day every five seconds, including time away. Skipping reviews, production, voyages, payment waits or seasons advances rent and loan interest. Switch to real time before leaving a practice career for a long period.
 - Home manages a separate personal wallet. It starts with savings equal to 5% of the initial business capital. Rent and living costs are deducted every 30 game days. Unpaid bills appear as a negative wallet. Transfer an owner draw at the Bank between shipments. Neither personal spending nor loan proceeds count as shipment earnings.
-- A 60-day working capital loan accrues simple interest on an actual/365 basis. After day 60, overdue days cost an extra six percentage points. Late repayment reduces reputation by five. Successful settlements improve reputation, increasing access to credit and negotiation leverage.
-- Existing careers keep their trade history, documents, clock and active quote. Their first personal billing period starts when the updated game first opens.
+- Existing careers keep trade history, documents, clock and active quotes. Existing loans keep their original rates and dates. Overdue stages are applied on opening the save.
+
+## Business credit
+
+The simulated bank uses only the character's records. India shows a CIBIL-style score. All countries use the same fictional 300–900 scale and game rules. No personal financial details are requested and no credit bureau is contacted.
+
+- Apply after opening the business account. Choose working capital, a supplier purchase or freight and customs. Cargo costs need a quote or an unpaid contractual expense. Agents can request working capital. Personal spending is ineligible.
+- The bank reviews the founder's score, household bills, registration, business age, reputation, cash, recent results and purpose. Unpaid household bills add two percentage points to the annual rate. Review the decision and borrowing cost before accepting.
+- Repay manually within 60 days. Interest accrues on outstanding principal using actual days over 365. Partial payments cover the fee first, then interest, then principal. Shipment costs are reserved for payment. Owner withdrawals exclude outstanding principal.
+
+| Time overdue | Credit change | Reputation change | Additional consequence |
+| --- | ---: | ---: | --- |
+| Just past due | −25 | −5 | Owner withdrawals freeze. The annual rate rises by six percentage points. |
+| 30 days | −35 | −5 | A one-time fee of 1% of remaining principal is added. |
+| 60 days | −45 | −8 | Recovery begins. New loans stay frozen for 30 days after repayment. |
+| 90 days | −65 | −12 | Default triggers collection of up to 30% of each positive shipment result. The freeze extends to 90 days after payoff. |
+
+Penalties accumulate once per stage, even across time jumps and offline periods. Repaying on time after at least seven days adds 15 points. Once debt is cleared, a profitable shipment with full collection adds four points while the score is below 750. A new loan requires at least 600 points and an expired freeze.
 
 ## What comes from public feeds
 
@@ -54,6 +71,6 @@ The ticker is informational. Currency rates at settlement can change profit. The
 
 ## Verification and code
 
-Run `node test.mjs` with Node 22.18+ to exercise 648 original trade combinations and 288 additional contract and default cases, plus country-specific setup, cash reconciliation, market sensitivity, old saves and elapsed time. Node is optional for playing.
+Run `node test.mjs` with Node 22.18+ to exercise 1,296 trade combinations and 288 additional contract and default cases, plus country-specific setup, vendor discounts, cash reconciliation, loan decisions, default and recovery, old saves, time zones and seasons. Node is optional for playing.
 
-The Python server uses the standard library. The frontend uses native JavaScript modules, SVG sprites and canvas animations. City navigation lives in public/city.js and public/district.js. Personal finance and reviews live in public/career.js. Pricing scenarios and cargo capacity live in public/exchange.js. `public/engine.js` contains the trade and clock logic, `public/app.js` controls the interface, and `public/rules.js` holds country profiles. Font license files are included under `public/fonts`.
+The Python server uses the standard library. The frontend uses native JavaScript modules, SVG sprites and canvas animations. City and stall navigation live in `public/city.js`, `public/district.js` and `public/market.js`. Personal finance and filings live in `public/career.js`. Business loans use `public/credit.js` and `public/bank.js`. Pricing and cargo capacity live in `public/exchange.js`. Trade settlement is in `public/engine.js`. The calendar and lighting use `public/clock.js` and `public/weather.js`. The interface is in `public/app.js` and country profiles are in `public/rules.js`. Font licenses are included under `public/fonts`.

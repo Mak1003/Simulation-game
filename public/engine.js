@@ -1,5 +1,6 @@
 import {day, now, round, post} from './clock.js'
 export {speed, day, now, round, skip, setSpeed, advanceTo} from './clock.js'
+import {onSettlement} from './credit.js'
 import {initCareer} from './career.js'
 import {cycle, tariffEvent, contacts, forwarders, load} from './exchange.js'
 import {countries} from './rules.js'
@@ -21,7 +22,13 @@ export const products=[
  ['Ceramic mugs','Import','Porto, Portugal','Lume Ceramics','6912.00',3200,3.6,1350,.09,20,'Glazed stoneware tableware, non-porcelain, packed in 160 cartons. Check food-contact compliance.'],
  ['Telescopic umbrellas','Export','Yokohama, Japan','Hoshi Retail','6601.91',2000,6.5,1060,.06,24,'Folding umbrellas with telescopic shafts, 100 cartons.'],
  ['Steel fasteners','Import','Busan, South Korea','Haedo Industrial','7318.15',50000,.34,1640,.065,21,'Threaded machine bolts, 250 cartons. Screen for trade remedies and end-use restrictions.'],
- ['Glass tumblers','Export','Hamburg, Germany','Nordlicht Kitchens','7013.37',8000,2.8,1730,.045,19,'Non-stem drinking glasses, ordinary soda-lime glass, 400 cartons. Check food-contact compliance.']
+ ['Glass tumblers','Export','Hamburg, Germany','Nordlicht Kitchens','7013.37',8000,2.8,1730,.045,19,'Non-stem drinking glasses, ordinary soda-lime glass, 400 cartons. Check food-contact compliance.'],
+ ['Cotton blankets','Import','Izmir, Türkiye','Ege Home Textiles','6301.30',900,10.2,975,.08,18,'Woven cotton blankets, non-electric, 90 cartons. Check fibre labels.'],
+ ['Notebooks','Export','Rotterdam, Netherlands','North Quay Stationery','4820.10',9000,1.15,785,.05,15,'Casebound ruled notebooks, 120 pages, 180 cartons.'],
+ ['Porcelain plates','Import','Porto, Portugal','Lume Ceramics','6911.10',3600,3.35,1290,.085,20,'Porcelain dinner plates in 180 padded cartons. Check food-contact compliance.'],
+ ['Canvas duffels','Export','Yokohama, Japan','Hoshi Retail','4202.92',1300,8.8,980,.06,24,'Travel bags with a cotton canvas outer surface in 130 cartons.'],
+ ['Steel nuts','Import','Busan, South Korea','Haedo Industrial','7318.16',65000,.18,1090,.065,21,'Threaded hexagonal steel nuts, 130 cartons. Verify the grade and trade remedies.'],
+ ['Glass bottles','Export','Hamburg, Germany','Nordlicht Kitchens','7010.90',12500,.94,1270,.045,19,'Empty non-sterile glass packing bottles, 250 cartons. Check breakage and food-contact rules.']
 ]
 export function newGame(profile,mode) {
  return initCareer({...profile,company:'',docs:0, cash:countries[profile.country].initial,history:[],ledger:[],deal:null,clock:{mode,start:Date.now(),stamp:Date.now()}})
@@ -72,7 +79,7 @@ export function offer(s,feed,id,size=1,pay=1,service=1,options={}){
  const gross=importDeal?local:invoice
  const profit=agent?round((invoice-freight)*commission):round(gross-cost)
  const required=agent?0:Math.max(0,round(cost-(!importDeal && pay===0 ? invoice:0)))
- const risk=(importDeal?quote.buyer:pay===2)?10+id*2+quote.buyer*8:0
+ const risk=(importDeal?quote.buyer:pay===2)?10+(id%6)*2+quote.buyer*8:0
  const from=importDeal?port:s.city+', '+c.label
  const to=importDeal?s.city+', '+c.label:port
  return {id,product,way,port,partner:importDeal?quote.sellerName:quote.buyerName,quote,market,tariff,cargo,forwarder,baseDuty,code,qty,days,spec,sailing,size,importDeal,term,impact,fuelPct,freight,
@@ -83,8 +90,10 @@ export function offer(s,feed,id,size=1,pay=1,service=1,options={}){
 // scenarios you source locally. The agent keeps no inventory or client money.
 export function begin(s,d) {
  if(s.deal || s.docs!==5 || d.size>level(s) || s.cash<d.required) return false
+ delete s.financeQuote
  const deal=s.deal={...d,number:s.history.length+1,stage:0,start:now(s),opening:s.cash,records:[],paid:false,received:0}
  deal.records.push(d.agent?'Signed sales mandate':'Signed sales contract','Pro forma invoice')
+ if(d.quote?.discountBid)deal.records.push('Supplier discount agreed · '+d.quote.discountBid+'%')
  if(d.cargo)deal.records.push(d.forwarder+' · '+d.cargo.description)
  if(!d.agent){
    if(d.term.id==='advance') settleInvoice(s,d.cross)
@@ -147,6 +156,7 @@ export function advance(s,feed) {
    d.end=now(s)
    // Financing and owner transactions do not belong to shipment profit.
    d.net=round(s.ledger.reduce((sum,t)=>t.n===d.number?sum+t.amount:sum,0))
+   onSettlement(s,d)
    d.closing=s.cash
    d.repGain=Math.min(100-s.life.reputation,d.loss?1:4)
    s.life.reputation=Math.min(100,s.life.reputation+d.repGain)
@@ -154,6 +164,7 @@ export function advance(s,feed) {
   case 4:
    s.history.unshift(d)
    s.bids={}
+   s.haggles={}
    s.deal=null
    return
  }
