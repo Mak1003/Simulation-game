@@ -2,52 +2,63 @@
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import * as E from './public/engine.js'
+import {listings,openListings,windowMs,periodAt,endsAt,syncMarket} from './public/listings.js'
+import {countdown} from './public/market.js'
 import { countries,steps } from './public/rules.js'
 const feed=JSON.parse(readFileSync(new URL('./public/snapshot.json',import.meta.url)))
 let count=0
-for(const country of Object.keys(countries)){
- for (const role of ['agent','trader']){
-  for (let id=0;id<E.products.length;id++)for(let payment=0;payment<E.terms.length;payment++)for(let ship=0;ship<E.shippingOptions.length;ship++){
-   const s=E.newGame({country,city:countries[country].cities[0],role},'real')
-   assert.equal(steps(s).length,5)
-   const d=E.offer(s,feed,id,1,payment,ship)
-   assert.equal(E.begin(s,d),false)
-   s.docs=5
-   const start=s.cash
-   assert(E.begin(s,d))
-   assert(!E.begin(s,d))
-   E.advance(s,feed)
-   E.advance(s,feed)
-   assert.equal(s.deal.stage,2)
-   E.advance(s,feed)
-   assert.equal(s.deal.stage,2)
-   E.setSpeed(s,'training')
-   E.skip(s)
-   E.advance(s,feed)
-   assert.equal(s.deal.stage,3)
-   if(payment===2){
+const old=Date.now
+const marketStart=Date.UTC(2026,0,1)
+for(let window=0;window<4;window++){
+ Date.now=()=>marketStart+window*windowMs
+ for(const country of Object.keys(countries)){
+  for (const role of ['agent','trader']){
+   for (const {id} of listings())for(let payment=0;payment<E.terms.length;payment++)for(let ship=0;ship<E.shippingOptions.length;ship++){
+    const s=E.newGame({country,city:countries[country].cities[0],role},'real')
+    assert.equal(steps(s).length,5)
+    const d=E.offer(s,feed,id,1,payment,ship)
+    assert.equal(E.begin(s,d),false)
+    s.docs=5
+    const start=s.cash
+    assert(E.begin(s,d))
+    assert(!E.begin(s,d))
+    E.advance(s,feed)
+    E.advance(s,feed)
+    assert.equal(s.deal.stage,2)
+    E.advance(s,feed)
+    assert.equal(s.deal.stage,2)
+    E.setSpeed(s,'training')
+    E.skip(s)
     E.advance(s,feed)
     assert.equal(s.deal.stage,3)
-    E.skip(s)
+    if(payment===2){
+     E.advance(s,feed)
+     assert.equal(s.deal.stage,3)
+     E.skip(s)
+    }
+    if(role==='agent')assert.equal(s.cash,start)
+    E.advance(s,feed)
+    const t=s.deal
+    assert.equal(t.stage,4)
+    assert(t.paid)
+    if(!t.loss)assert.equal(t.net,d.profit)
+    else assert(t.net<d.profit)
+    const cash=E.round(start+s.ledger.reduce((v,item)=>v+item.amount,0))
+    assert.equal(cash,s.cash)
+    assert.equal(s.ledger[0].balance,s.cash)
+    E.advance(s,feed)
+    assert.equal(s.deal,null)
+    assert.equal(s.history.length,1)
+    assert.equal(openListings(s).length,11)
+    assert(!E.begin(s,d))
+    assert.equal(E.offer(s,feed,id),null)
+    assert.equal(E.level(s),2)
+    count++
    }
-   if(role==='agent')assert.equal(s.cash,start)
-   E.advance(s,feed)
-   const t=s.deal
-   assert.equal(t.stage,4)
-   assert(t.paid)
-   if(!t.loss)assert.equal(t.net,d.profit)
-   else assert(t.net<d.profit)
-   const cash=E.round(start+s.ledger.reduce((v,item)=>v+item.amount,0))
-   assert.equal(cash,s.cash)
-   assert.equal(s.ledger[0].balance,s.cash)
-   E.advance(s,feed)
-   assert.equal(s.deal,null)
-   assert.equal(s.history.length,1)
-   assert.equal(E.level(s),2)
-   count++
   }
  }
 }
+Date.now=old
 console.log(count,'complete cycles passed.')
 const s=E.newGame({country:'US',city:'Port Azure',role:'trader'},'real')
 s.docs=5
@@ -70,7 +81,6 @@ story.time-=604800
 assert.equal(E.newsImpact({news:[story]}).pct,0)
 console.log('FX sensitivity, news pricing and expiry passed.')
 
-const old=Date.now
 let current=old()
 try{
  Date.now=()=>current
@@ -186,6 +196,7 @@ try {
  assert.equal(active.cash,E.round(50000+active.ledger.reduce((n,t)=>n+t.amount,0)))
  console.log('Old save, interest, loan, wallet, reputation and cash separation passed.')
 
+ current=marketStart
  const market=career()
  const live=structuredClone(feed)
  live.news=[{title:'New tariffs imposed on imports',time:current/1000}]
@@ -196,17 +207,17 @@ try {
  assert(E.offer(market,live,0).gross>first.gross)
  assert(X.negotiate(market,0,1,8))
  assert(market.bids['0-1'].agreed<8)
- const week=X.cycle(market,0)
- E.advanceTo(market,week.ends)
- assert.notEqual(X.cycle(market,0).demand,week.demand)
+ const window=X.cycle(0)
+ E.advanceTo(market,window.ends+365*E.day)
+ assert.deepEqual(X.cycle(0),window)
  assert.equal(X.tariffEvent(live).points,2)
  current+=7*E.day+1
  assert.equal(X.tariffEvent(live).points,0)
  live.news=[{title:'Import duties cut by new agreement',time:current/1000}]
  assert.equal(X.tariffEvent(live).points,-1)
- assert.equal(X.load(5,3,1).count,3)
- assert.equal(X.load(5,3,2).count,2)
- assert.equal(X.load(4,5,1).count,2)
+ assert.equal(X.load(5,3,1,{cube:21,kg:3100}).count,3)
+ assert.equal(X.load(5,3,2,{cube:21,kg:3100}).count,2)
+ assert.equal(X.load(4,5,1,{cube:8,kg:5200}).count,2)
  assert.equal(X.load(0,1,0).count,0)
  console.log('Market cycles, negotiated prices, news expiry and container selection passed.')
 
@@ -271,7 +282,8 @@ try{
    E.advance(p,feed)
    return p.history[0]
  }
- for(let i=0;i<E.products.length;i++){
+ current=marketStart
+ for(const {id:i} of listings()){
    let p=company()
    const list=E.offer(p,feed,i)
    assert(!X.haggle(p,i,0,'accept'))
@@ -301,7 +313,7 @@ try{
  assert(X.haggle(firm,0,1,9))
  assert(X.haggle(firm,0,1,2))
  assert.equal(firm.haggles['0-1'].agreed,2)
- firm.financeQuote={id:0,size:1,pay:2,service:0,options:{supplier:1,box:1}}
+ firm.financeQuote={id:0,key:listings()[0].key,size:1,pay:2,service:0,options:{supplier:1,box:1}}
  const contract=E.offer(firm,feed,0,1,2,0,firm.financeQuote.options)
  const evidence=bankUI({}).support(firm,feed,'stock','saved')
  assert.equal(evidence.budget,contract.invoice)
@@ -389,7 +401,11 @@ try{
  assert(!B.borrow(restored,1))
  current+=90*E.day
  assert(!B.borrow(restored,1))
- for(let n=0;n<15;n++)settle(restored,E.offer(restored,feed,1))
+ for(let n=0;n<15;n++){
+   current+=windowMs
+   syncMarket(restored)
+   settle(restored,E.offer(restored,feed,1))
+ }
  assert.equal(restored.credit.score,600)
  assert(B.borrow(restored,100))
  console.log('Underwriting, partial repayment, arrears, collections, recovery and loan migration passed.')
@@ -416,3 +432,84 @@ try{
  }
  console.log('Six port clocks, daylight saving, time jumps and seasonal transitions passed.')
 }finally{Date.now=old}
+
+try{
+ const noon=Date.UTC(2026,0,1,12)
+ let wall=noon-windowMs
+ Date.now=()=>wall
+ assert.equal(windowMs,12*60*60*1000)
+ assert.equal(countdown(), '12:00:00')
+ const trader=()=>({...E.newGame({country:'IN',role:'trader',city:'Navira Bay'},'training'),docs:5,company:'Otter Pvt Ltd'})
+ const sample=trader()
+ const before=openListings(sample)
+ assert.equal(endsAt(periodAt()),noon)
+ assert(X.haggle(sample,0,0,2))
+ assert(X.negotiate(sample,0,0,2))
+ const original=E.offer(sample,feed,0)
+ sample.financeQuote={id:0,key:original.market.key,size:1,pay:1,service:1,options:{}}
+ const active=trader()
+ assert(E.begin(active,E.offer(active,feed,1)))
+ const signed=structuredClone(active.deal)
+ E.advanceTo(sample,E.now(sample)+900*E.day)
+ wall=noon-1
+ assert.equal(countdown(),'00:00:01')
+ assert.deepEqual(openListings(sample),before)
+ assert.deepEqual(C.initCareer(JSON.parse(JSON.stringify(sample))),sample)
+ assert(!syncMarket(sample))
+ wall=noon
+ assert.equal(countdown(),'12:00:00')
+ assert.equal(endsAt(periodAt()),noon+windowMs)
+ assert(!E.begin(sample,original))
+ assert(!bankUI({}).support(sample,feed,'stock','saved'))
+ assert(!E.offer(sample,feed,0).quote.bid)
+ assert(syncMarket(sample))
+ assert(!sample.financeQuote)
+ assert.deepEqual(sample.haggles,{})
+ assert.deepEqual(sample.bids,{})
+ assert(!syncMarket(sample))
+ assert(syncMarket(active))
+ assert.deepEqual(active.deal,signed)
+ E.advance(active,feed)
+ E.advance(active,feed)
+ E.skip(active)
+ E.advance(active,feed)
+ E.advance(active,feed)
+ E.advance(active,feed)
+ assert.equal(active.history[0].market.key,signed.market.key)
+ assert.equal(openListings(active).length,12)
+ const all=trader()
+ for(const item of openListings(all)){
+  assert(E.begin(all,E.offer(all,feed,item.id)))
+  for(let stage=0;stage<5;stage++){E.skip(all);E.advance(all,feed)}
+  assert(!X.negotiate(all,item.id,0,2))
+  assert(!X.haggle(all,item.id,0,2))
+ }
+ assert.equal(openListings(C.initCareer(JSON.parse(JSON.stringify(all)))).length,0)
+ wall+=windowMs
+ assert.equal(openListings(C.initCareer(JSON.parse(JSON.stringify(all)))).length,12)
+ console.log('Real-time boundaries, expired offers, sold-out boards and signed contract persistence passed.')
+}finally{Date.now=old}
+
+// Compare the actual order details, independently of the listing identifier.
+const signatures=new Set()
+const latest=new Map()
+for(let period=periodAt(marketStart);period<periodAt(marketStart)+7300;period++){
+ const items=listings(period)
+ assert.equal(items.length,12)
+ assert.equal(items.filter(item=>item.way==='Import').length,6)
+ for(const item of items){
+  const signature=[item.product,item.port,item.qty,item.unit].join('|')
+  assert(!signatures.has(signature))
+  signatures.add(signature)
+  const previous=latest.get(item.product)
+  if(previous){
+   assert.equal(period-previous.period,4)
+   assert.notEqual(item.port,previous.port)
+   assert.notEqual(item.qty,previous.qty)
+   assert.notEqual(item.unit,previous.unit)
+  }
+  latest.set(item.product,{...item,period})
+ }
+}
+assert.equal(latest.size,48)
+console.log(signatures.size,'distinct order combinations across 7,300 refreshes passed.')

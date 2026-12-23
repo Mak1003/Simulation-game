@@ -28,6 +28,13 @@ body[data-season=spring]{--season:#ffb6ce}
 .market-wallet{max-width:15vw;overflow:hidden}
 .market-wallet .meta{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .market-wallet b{font:28px/1.1 Jersey}
+.trade-refresh{display:flex;align-items:center;gap:12px;padding:12px 14px;background:#122944;border:2px solid #41668a;border-radius:5px}
+.trade-refresh .icon{color:var(--gold);width:24px;height:24px}
+.trade-refresh .small,.trade-refresh .meta{color:#bbd4ed}
+.trade-refresh .meta{font-size:11px}
+.trade-refresh>div:last-child{text-align:right}
+.trade-refresh time{font-size:19px;font-weight:600}
+[data-refresh]{font-variant-numeric:tabular-nums;white-space:nowrap}
 .portrait{flex:none;width:96px;aspect-ratio:1;border:3px solid var(--ink);border-radius:6px;box-shadow:0 0 0 2px #7598b0;background:url(market.png) var(--px) var(--py) / 750% auto no-repeat}
 .vendor{gap:18px;align-items:start}
 .vendor h3{color:#ffdd83}
@@ -78,6 +85,11 @@ body[data-season=spring]{--season:#ffb6ce}
  .vendor{gap:12px}
 }
 @media(max-width:480px){
+ .trade-refresh{font-size:14px;gap:8px;padding:10px}
+ .trade-refresh .icon{display:none}
+ .trade-refresh .small{font-size:12px}
+ .trade-refresh .meta{font-size:10px;letter-spacing:0}
+ .trade-refresh time{font-size:17px}
  .booth span{top:-4%;min-width:75px}
  .market-bar .secondary .icon{display:none}
  .market-bar h2{font-size:28px}

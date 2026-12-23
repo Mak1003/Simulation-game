@@ -3,6 +3,7 @@ export {speed, day, now, round, skip, setSpeed, advanceTo} from './clock.js'
 import {onSettlement} from './credit.js'
 import {initCareer} from './career.js'
 import {cycle, tariffEvent, contacts, forwarders, load} from './exchange.js'
+import {available,listings,periodAt} from './listings.js'
 import {countries} from './rules.js'
 
 export const terms = [
@@ -14,21 +15,6 @@ export const shippingOptions=[
  {name:'Economy',factor:.83,days:7,info:'Transshipment adds 7 days and saves 17% on freight.'},
  {name:'Standard',factor:1,days:0,info:'A regular sailing at the quoted freight rate.'},
  {name:'Priority',factor:1.27,days:-4,info:'A priority sailing saves 4 days and adds 27% to freight.'}
-]
-export const products=[
- // name, direction, port, business, code, quantity, USD per unit, freight USD, model duty, ocean days, specification
- ['Cotton towels','Import','Izmir, Türkiye','Ege Home Textiles','6302.60',2400,3.2,840,.07,18,'Cotton terry bath linen, 500 gsm, packed in 120 cartons.'],
- ['Ballpoint pens','Export','Rotterdam, Netherlands','North Quay Stationery','9608.10',30000,.26,610,.05,15,'Retractable ballpoint pens, blue ink, packed in 60 cartons.'],
- ['Ceramic mugs','Import','Porto, Portugal','Lume Ceramics','6912.00',3200,3.6,1350,.09,20,'Glazed stoneware tableware, non-porcelain, packed in 160 cartons. Check food-contact compliance.'],
- ['Telescopic umbrellas','Export','Yokohama, Japan','Hoshi Retail','6601.91',2000,6.5,1060,.06,24,'Folding umbrellas with telescopic shafts, 100 cartons.'],
- ['Steel fasteners','Import','Busan, South Korea','Haedo Industrial','7318.15',50000,.34,1640,.065,21,'Threaded machine bolts, 250 cartons. Screen for trade remedies and end-use restrictions.'],
- ['Glass tumblers','Export','Hamburg, Germany','Nordlicht Kitchens','7013.37',8000,2.8,1730,.045,19,'Non-stem drinking glasses, ordinary soda-lime glass, 400 cartons. Check food-contact compliance.'],
- ['Cotton blankets','Import','Izmir, Türkiye','Ege Home Textiles','6301.30',900,10.2,975,.08,18,'Woven cotton blankets, non-electric, 90 cartons. Check fibre labels.'],
- ['Notebooks','Export','Rotterdam, Netherlands','North Quay Stationery','4820.10',9000,1.15,785,.05,15,'Casebound ruled notebooks, 120 pages, 180 cartons.'],
- ['Porcelain plates','Import','Porto, Portugal','Lume Ceramics','6911.10',3600,3.35,1290,.085,20,'Porcelain dinner plates in 180 padded cartons. Check food-contact compliance.'],
- ['Canvas duffels','Export','Yokohama, Japan','Hoshi Retail','4202.92',1300,8.8,980,.06,24,'Travel bags with a cotton canvas outer surface in 130 cartons.'],
- ['Steel nuts','Import','Busan, South Korea','Haedo Industrial','7318.16',65000,.18,1090,.065,21,'Threaded hexagonal steel nuts, 130 cartons. Verify the grade and trade remedies.'],
- ['Glass bottles','Export','Hamburg, Germany','Nordlicht Kitchens','7010.90',12500,.94,1270,.045,19,'Empty non-sterile glass packing bottles, 250 cartons. Check breakage and food-contact rules.']
 ]
 export function newGame(profile,mode) {
  return initCareer({...profile,company:'',docs:0, cash:countries[profile.country].initial,history:[],ledger:[],deal:null,clock:newClock(mode)})
@@ -47,15 +33,17 @@ export function newsImpact(feed) {
  return {pct:0,story:null,reason:'No recent trigger'}
 }
 export function offer(s,feed,id,size=1,pay=1,service=1,options={}){
- const [product,way,port,partner,code,baseQty,unit,shipping,baseDuty,normalDays,spec]=products[id]
+ const period=periodAt(),item=listings(period)[id]
+ if(!available(s,item))return null
+ const {product,way,port,code,qty:baseQty,unit,shipping,duty:baseDuty,days:normalDays,spec}=item
  const sailing=shippingOptions[service]
 
  const c=countries[s.country], rate=feed.fx.rates[c.money], importDeal=way==='Import'
  const foreign=c.money==='USD'?'EUR':'USD', cross=rate/feed.fx.rates[foreign]
- const quote=contacts(s,id,partner,importDeal,options)
- const market=cycle(s,id),tariff=tariffEvent(feed)
+ const quote=contacts(s,item,options,period)
+ const market=cycle(id,period),tariff=tariffEvent(feed)
  const dutyRate=round((baseDuty+tariff.points/100)*100)/100
- const cargo=load(id,size,quote.box),forwarder=forwarders[service]
+ const cargo=load(id,size,quote.box,item),forwarder=forwarders[service]
  const days=normalDays+sailing.days+cargo.extraDays
  if(quote.buyer&&!importDeal)pay=2
  const term=terms[pay], impact=newsImpact(feed)
@@ -89,6 +77,8 @@ export function offer(s,feed,id,size=1,pay=1,service=1,options={}){
 // In import scenarios you buy overseas for a confirmed local order. In export
 // scenarios you source locally. The agent keeps no inventory or client money.
 export function begin(s,d) {
+ const item=d&&listings()[d.id]
+ if(!available(s,item)||item.key!==d.market?.key)return false
  if(s.deal || s.docs!==5 || d.size>level(s) || s.cash<d.required) return false
  delete s.financeQuote
  const deal=s.deal={...d,number:s.history.length+1,stage:0,start:now(s),opening:s.cash,records:[],paid:false,received:0}
@@ -163,8 +153,12 @@ export function advance(s,feed) {
    break
   case 4:
    s.history.unshift(d)
-   s.bids={}
-   s.haggles={}
+   if(d.market?.period===s.marketPeriod){
+     for(const option of [0,1]){
+       delete s.bids[d.id+'-'+option]
+       delete s.haggles[d.id+'-'+option]
+     }
+   }
    s.deal=null
    return
  }

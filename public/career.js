@@ -1,3 +1,4 @@
+import {syncMarket} from './listings.js'
 import {profile, syncCredit, drawable} from './credit.js'
 export {creditTerms, borrow, payoff, repay, syncCredit} from './credit.js'
 // Personal and company money are separate. A draw is never shipment income.
@@ -13,12 +14,12 @@ export function household(s,home=s.life.home){
 }
 export function initCareer(s){
  restoreClock(s)
+ syncMarket(s)
  profile(s)
  if(s.life){syncCredit(s);return s}
  const wallet=round(countries[s.country].initial*.05)
  s.life={home:0,wallet,spent:0,periods:0,start:now(s),reputation:Math.min(100,40+4*s.history.length)}
  s.filings=[]
- s.bids={}
  return s
 }
 export function nextRent(s){return s.life.start+(s.life.periods+1)*30*day}

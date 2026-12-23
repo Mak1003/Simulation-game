@@ -1,15 +1,21 @@
 import {person,icon} from './art.js'
-import {offer,products} from './engine.js'
+import {offer} from './engine.js'
+import {endsAt,periodAt,openListings} from './listings.js'
 import {destination,objective} from './district.js'
 
 const stalls=[
- ['Mina','Stationery',1,'Our local print shop supplies retailers in Rotterdam. Pens or notebooks?'],
- ['Bruno','Travel',3,'I pack travel goods for Japan. Need a fast shipment or a better price?'],
- ['Zuri','Glassware',5,'My glassworks ships to Hamburg. Remember to allow for weight and packing.'],
- ['Amir','Textiles',0,'I represent mills in İzmir. You can source a lot here for local resale.'],
- ['Sofia','Ceramics',2,'Our Portuguese workshops make tableware. Check food safety rules before you buy.'],
- ['Hugo','Hardware',4,'I represent two suppliers in Busan. Check the grade and load weight on both lots.']
+ ['Mina','Stationery',1,'I supply stationery to overseas retailers. Which order would you like to fill?'],
+ ['Bruno','Travel',3,'I pack travel goods for export. Need a fast shipment or a better price?'],
+ ['Zuri','Glassware',5,'My glassworks packs for sea transport. Remember to allow for weight and packing.'],
+ ['Amir','Textiles',0,'I represent textile mills overseas. You can source a lot here for local resale.'],
+ ['Sofia','Ceramics',2,'Our workshops supply ceramics. Check the intended use and packing before you buy.'],
+ ['Hugo','Hardware',4,'I represent overseas parts suppliers. Check the grade and load weight on each order.']
 ]
+export function countdown(t=Date.now()){
+ const seconds=Math.ceil((endsAt(periodAt(t))-t)/1000)
+ return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
+}
+export const tradeTimer=()=>`<time class="mono gold" data-refresh>${countdown()}</time>`
 const stallOf=id=>stalls.findIndex(([, ,n])=>n===id%6)
 const point=i=>[16.5+(i%3)*33.5,i<3?49:95]
 const portrait=i=>`<div class="portrait" style="--px:${[10,49.5,90][i%3]}%;--py:${i<3?18:70}%" aria-hidden="true"></div>`
@@ -24,7 +30,7 @@ export function marketView({btn,money,num,primary,esc}){
    </section>
    <div class="market-bar">
     ${btn('go:city',icon('back')+' City')}
-    <div class="grow"><h2>Harbor market</h2><p class="small">Choose a stall to meet the vendor and negotiate.</p></div>
+    <div class="grow"><h2>Harbor market</h2><p class="small">New trades in ${tradeTimer()} · real time</p></div>
     <div class="market-wallet"><span class="meta">${esc(s.name)}</span><b class="mint">${money(s.cash)}</b></div>
     ${btn('catalog',icon('book')+' Trade board')}
     ${btn('almanac','<span class="local-time"></span>','secondary season-button')}
@@ -34,13 +40,14 @@ export function marketView({btn,money,num,primary,esc}){
  function dialog(s,feed,i){
    const [name,label,first,line]=stalls[i]
    const imp=i>=3
-   const goods=[first,first+6].map(id=>{
+   const goods=openListings(s).filter(item=>item.id%6===first).map(({id})=>{
      const d=offer(s,feed,id)
      const cost=imp?d.invoice:d.local
      return btn('meet:'+id,`<div class="grow"><h3>${d.product}</h3><p>${num(d.qty,0)} units · ${d.port}</p><p class="mint">${money(cost,true)} per lot</p></div>${icon('chevron')}`,'tile')
    }).join('')
    return {title:name+' · '+label,body:`<div class="vendor row">${portrait(i)}<div class="grow"><strong class="gold">${imp?'Import representative':'Local producer'}</strong><p>“${line}”</p></div></div>
-     <p class="small muted">Indicative source prices for one lot, before freight and taxes.</p>${goods}
+     <p class="small muted">${goods?'Source prices per lot, before freight and taxes.':'All orders at this stall have been taken.'}</p>${goods}
+     <p class="small">New trades in ${tradeTimer()} · real time</p>
      ${s.docs<5?'<p>Complete setup to negotiate and sign.</p>':s.deal?'<p>Close your current file to negotiate a new deal.</p>':''}
      ${btn('close','Visit another vendor','textbtn')}`}
  }
@@ -61,7 +68,8 @@ export function marketView({btn,money,num,primary,esc}){
       <p class="small">${d.spec}</p><p class="small">${supplier?'5 days to prepare · 4% stock discount':'Ready to ship'}${bid?.agreed?' · Extra '+bid.agreed+'% agreed':''}</p></div>
      ${canTrade&&!bid?.closed?`<strong>Ask for a discount</strong><div class="row">${[2,5,9].filter(v=>!bid||v<bid.ask).map(v=>btn('haggle:'+v,v+'% off','secondary grow')).join('')}</div>
        ${bid?btn('haggle:accept',bid.counter?'Accept '+bid.counter+'% off':'Accept list price'):''}
-       <p class="small muted">Supplier costs and your reputation affect the reply. Your second request settles the discount. It stays with this supplier and product until you close a shipment.</p>`:''}
+       <p class="small muted">Supplier costs and your reputation affect the reply. Your second request settles the discount for this listing.</p>`:''}
+     <p class="small">Offer expires in ${tradeTimer()} · real time</p>
      ${btn('switchvendor:'+other.supplier,(supplier?'Compare ready stock':'Compare slower stock')+' · '+other.sellerName,'textbtn small')}
      ${canTrade?primary('reviewquote','Choose buyer & shipping',!!bid&&!bid.closed):'<p class="gold">Finish setup and close any open shipment to trade.</p>'}
      ${btn('browse:'+i,icon('back')+' Other products','textbtn small')}`}

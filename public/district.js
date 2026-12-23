@@ -4,6 +4,7 @@ import {places,mapMarkup} from './city.js'
 import * as E from './engine.js'
 import * as C from './career.js'
 import * as X from './exchange.js'
+import {openListings} from './listings.js'
 
 export function destination(s){
  if(s.docs<5)return ['hall','hall','hall','bank',s.role==='agent'?'office':'port'][s.docs]
@@ -49,7 +50,7 @@ export function districtUI({btn,row,primary,esc,money,date,num}){
  function warehouse(s){
   return `<h2>Consolidation depot</h2>
    <p>Compare packing space and weight per lot. After signing, verify the packing list and commercial invoice here.</p>
-   <div class="list">${E.products.map(([name],i)=>{const c=X.load(i,1,0);return row(name,c.cube+' m³ · '+num(c.kg,0)+' kg')}).join('')}</div>
+   <div class="list">${openListings(s).map(item=>row(item.product,item.cube+' m³ · '+num(item.kg,0)+' kg')).join('')||'No open offers until the next market refresh.'}</div>
    <h3>Loading limits</h3>${limits()}${go('market','Source a shipment')}`
  }
  function limits(){

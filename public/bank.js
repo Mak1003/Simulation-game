@@ -1,7 +1,8 @@
 import * as B from './credit.js'
 import {cash,icon} from './art.js'
 import {countries} from './rules.js'
-import {offer,products,now,round,day} from './engine.js'
+import {offer,now,round} from './engine.js'
+import {listings,openListings} from './listings.js'
 
 export function bankUI({btn,primary,esc,date,money,num,row}){
  function score(s){
@@ -38,7 +39,7 @@ export function bankUI({btn,primary,esc,date,money,num,row}){
     ${primary('repay','Repay in full')}
     <p class="small muted">Payments cover fees first, then interest and principal. ${s.deal&&s.deal.stage<4?'Cash committed to this shipment is reserved.':''}</p>`:''}
    ${score(s)}
-   ${s.financeQuote?btn('resumequote',icon('back')+' Return to '+products[s.financeQuote.id][0]+' quote'):''}
+   ${s.financeQuote?btn('resumequote',icon('back')+' Return to '+listings()[s.financeQuote.id].product+' quote'):''}
    ${!open?'<p>Confirm your company and open the business account to apply.</p>':!l?`<div class="list">${row('Indicative limit',money(t.limit))}${row('Base annual rate',num(t.apr*100,1)+'%')}${row('Term','60 days')}</div>${primary('applyloan','Apply for a loan')}`:''}
    ${consequences()}
    <div class="list">${row('Company cash',money(s.cash,true),'mint')}${row('Personal wallet',money(s.life.wallet,true))}</div>
@@ -53,9 +54,9 @@ export function bankUI({btn,primary,esc,date,money,num,row}){
    <label>Purpose<select class="entry" id="purpose">
     <option value="">Choose a purpose</option>${Object.entries(B.purposes).map(([k,t])=>`<option value="${k}" ${k===prefill.purpose?'selected':''}>${t}</option>`).join('')}</select></label>
    <label id="proof-order" hidden>Supporting quote<select class="entry" id="support"><option value="">Select supporting record</option>
-    ${s.financeQuote?'<option value="saved" '+(prefill.id==='saved'?'selected':'')+'>Market quote · '+products[s.financeQuote.id][0]+' × '+s.financeQuote.size+'</option>':''}
+    ${s.financeQuote?'<option value="saved" '+(prefill.id==='saved'?'selected':'')+'>Market quote · '+listings()[s.financeQuote.id].product+' × '+s.financeQuote.size+'</option>':''}
     ${s.deal&&s.deal.stage<4?'<option value="active" '+(prefill.id==='active'?'selected':'')+'>Current contract · '+s.deal.product+'</option>':''}
-    ${products.map(([n,way],i)=>`<option value="${i}" ${i===prefill.id?'selected':''}>${way} · ${n} · 1 lot</option>`).join('')}</select></label>
+    ${openListings(s).map(({product,way,id})=>`<option value="${id}" ${id===prefill.id?'selected':''}>${way} · ${product} · 1 lot</option>`).join('')}</select></label>
    <div class="note small" id="budget"></div>
    <label>Requested amount (${countries[s.country].money})<input class="entry" type="number" id="amount" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00" value="${prefill.amount||''}"></label>
    <div role="alert" class="negative small" id="loan-error"></div>${primary('assess','Submit for credit review')}`
@@ -63,10 +64,11 @@ export function bankUI({btn,primary,esc,date,money,num,row}){
  function support(s,feed,purpose,key){
   if(!['stock','freight'].includes(purpose)||!key)return null
   const q=s.financeQuote
+  if(key==='saved'&&(!q||q.key!==listings()[q.id]?.key))return null
   const d=key==='active'?s.deal:key==='saved'?feed&&q&&offer(s,feed,q.id,q.size,q.pay,q.service,q.options):feed&&offer(s,feed,Number(key))
   if(!d)return null
   const detail=key==='active'?'contract #'+d.number:key==='saved'?d.quote.sellerName+' × '+d.size:'one-lot estimate'
-  return {name:d.product+' · '+detail,budget:B.outstanding(d)[purpose]}
+  return {name:d.product+' · '+detail,budget:B.outstanding(d)[purpose],listingKey:key==='active'?null:d.market.key}
  }
  function decision(s,r){
   const approved=!r.issues.length,interest=round(r.amount*r.apr*60/365)
