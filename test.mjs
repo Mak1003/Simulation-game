@@ -83,10 +83,33 @@ try{
  current+=24*3600*1000
  const restored=JSON.parse(JSON.stringify(clockGame))
  assert.equal(restored.deal.due-E.now(restored),(job.days-1)*E.day)
+ const switched=E.now(restored)
  E.setSpeed(restored,'training')
- current+=5000*(job.days-1)
+ assert.equal(E.now(restored),switched)
+ current+=60000
+ assert.equal(E.now(restored)-switched,E.day/24)
+ current+=23*60000
+ assert.equal(E.now(restored)-switched,E.day)
+ current+=24*60000*(job.days-2)
  E.advance(restored,feed)
  assert.equal(restored.deal.stage,3)
+ const arrived=E.now(restored)
+ E.setSpeed(restored,'real')
+ current+=60000
+ assert.equal(E.now(restored),arrived+60000)
+
+ // The last dispatch happened eight old Practice days after the anchor.
+ // Only the ten real seconds since dispatch should use the slower clock.
+ const legacy=structuredClone(clockGame)
+ const departed=legacy.deal.depart
+ legacy.clock={mode:'training',start:departed-8*E.day,stamp:current-50000}
+ C.initCareer(legacy)
+ assert.equal(E.now(legacy),departed+10*60000)
+ assert.equal(legacy.deal.due,departed+job.days*E.day)
+ current+=60000
+ C.initCareer(legacy)
+ assert.equal(E.now(legacy),departed+70*60000)
+ assert.equal(legacy.life.periods,0)
 }finally{Date.now=old}
 console.log('Real-time persistence and clock switching passed.')
 

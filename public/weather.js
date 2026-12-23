@@ -1,4 +1,4 @@
-import {now,day} from './clock.js'
+import {now,day,dayLength} from './clock.js'
 import {icon} from './art.js'
 
 // A representative time zone for each fictional port, with local daylight saving.
@@ -62,7 +62,7 @@ export function clockPanel(s,btn){
  const c=sky(s)
  return `<div class="between"><h3 class="gold">${c.season} · ${c.phase}</h3>${btn('mode',icon('clock')+(s.clock.mode==='real'?'Real time':'Practice'),'secondary')}</div>
   <p>${localDate(s.country,now(s),true)} · ${zones[s.country].replace('_',' ')}</p>
-  <p class="small">${s.clock.mode==='training'?'One game day takes five seconds.':'One game day takes 24 hours.'} Weather follows the simulated calendar. Time passes while you’re away.</p>
+  <p class="small">One game day takes ${dayLength(s.clock.mode)}. Weather follows the simulated calendar. Time passes while you’re away.</p>
   <h3>Wait until</h3>
   ${clockChoices(s).map(([label,t],i)=>btn('waituntil:'+i,`<span class="grow">${label}</span><span class="small">${localDate(s.country,t,true)}</span>${icon('chevron')}`,'tile')).join('')}
   <p class="small muted">Waiting advances expenses, interest and credit deadlines. Market feeds keep real dates.</p>`

@@ -1,4 +1,5 @@
 import {bankUI} from './bank.js'
+import {dayLength} from './clock.js'
 import * as B from './credit.js'
 import {marketView,visitStall,navigateStalls} from './market.js'
 import {sky,localDate,paintWeather,clockPanel,clockChoices} from './weather.js'
@@ -38,7 +39,7 @@ const num=(x,digits=2)=>x.toLocaleString('en-US',{minimumFractionDigits:digits,m
 const money=(x,exact=false,currency=base().money)=>x.toLocaleString(currency===base().money?base().locale:'en-US',{style:'currency',currency,currencyDisplay:'narrowSymbol',maximumFractionDigits:exact?2:0,minimumFractionDigits:exact?2:0})
 const signed=x=>(x>0?'+':'')+money(x,true)
 const save=()=>write('career1',s)
-if(s){C.initCareer(s);C.payLivingCosts(s);C.approve(s);save()}
+if(s){C.initCareer(s);prefs.mode=s.clock.mode;C.payLivingCosts(s);C.approve(s);save()}
 const external=(url,name)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(name)}<svg class="external" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6 1h9v9h-2V5L4 14l-2-2 9-9H6z"/></svg></a>`
 const btn=(action,caption,cls='secondary',attrs='')=>`<button class="${cls}" data-act="${action}" ${attrs}>${caption}</button>`
 const arrow=icon('arrow')
@@ -232,7 +233,7 @@ function guide(){
  <div class="note"><h3>2. Visit the market</h3><p>Walk to an export stall for local goods or an import stall for goods from overseas. Pick a product and compare ready stock with a slower supplier. Ask for a discount, accept a counteroffer or try one last price. Choose a buyer and negotiate your selling price separately. Compare freight, payment dates and profit before you sign.</p></div>
  <div class="note"><h3>3. Move the goods</h3><p>Verify documents at the warehouse, dispatch and clear goods at the port, then settle at the bank. Close each file to unlock larger orders and better commission rates.</p></div>
  <h3>Business loans</h3><p>At the Bank, explain what you need and select a supporting quote for supplier or freight costs. Check the credit decision before accepting. Pay manually within 60 days. Missed payments lower your simulated score and reputation. Long delays can lead to fees, collections and a freeze on new loans. Only your game history is used.</p>
- <h3>Time and progress</h3><p>Tap the local time to wait for dawn, noon, dusk, night or the next season. Real time continues while you’re away. In practice mode a day lasts 5 seconds. Waiting advances bills and loan interest. Personal savings start at 5% of company capital in a separate wallet. Your career saves in this browser.</p>
+ <h3>Time and progress</h3><p>Tap the local time to wait for dawn, noon, dusk, night or the next season. Real time follows your device clock. In Practice, a day lasts ${dayLength('training')}. Both clocks keep running while you’re away. Waiting advances bills and loan interest. Personal savings start at 5% of company capital in a separate wallet. Your career saves in this browser.</p>
  <h3>Real data and game estimates</h3><p>Exchange rates affect settlement. Shipping headlines and Brent price moves affect new freight quotes. Market data can be delayed or cached. Prices, transit days, duty rates, losses and tax estimates are illustrative. Product demand and supply prices rotate every seven game days. Recent tariff headlines may shift modeled import duty. These effects are fictional.</p>
  <p class="small muted">This scenario assumes ordinary commercial goods, registered businesses and a broker. Product, origin, tax, sanctions and licensing checks vary. Use the official links to verify actual requirements.</p>
  <div class="links">${external(sources.docs,'Trade documents')}${external(sources.terms,'Incoterms® rules')}${external(sources.pay,'Payment methods')}</div>`,true)
@@ -241,8 +242,9 @@ function settings(){
  modalPage='settings'
  const toggle=(label,id,on)=>`<div class="between"><strong>${label}</strong>${btn(id,on?'On':'Off','tab '+(on?'active':''),`aria-pressed="${on}"`)}</div>`
  show('Settings',toggle('Sound effects','sound',prefs.sound)+toggle('Animations & ticker','motion',prefs.motion)+`
- <div class="between"><strong>Game clock</strong>${btn('mode',prefs.mode==='real'?'Real time':'Practice','tab active')}</div>
- <p class="small muted">Real time uses your device clock. In practice mode one day takes five seconds. Rent and interest also advance while you’re away. Switch back to real time before taking a long break.</p>
+ <strong>Game clock</strong>
+ <div class="tabs">${['real','training'].map(mode=>btn('mode:'+mode,mode==='real'?'Real time':'Practice','tab '+(mode===prefs.mode?'active':''),`aria-pressed="${mode===prefs.mode}"`)).join('')}</div>
+ <p class="small muted">One game day takes ${dayLength(prefs.mode)}. ${prefs.mode==='training'?'One real minute equals one game hour. Switch to Real time before a long break.':'The clock moves at normal speed.'} Rent and interest continue while you’re away.</p>
  ${s?`${btn('almanac',icon('clock')+' City clock & seasons')}<p class="small">Your single career is saved automatically in this browser.</p>${btn('reset','Start a new career','secondary negative')}`:''}`)
 }
 function commonAction(id,value){
@@ -250,7 +252,15 @@ function commonAction(id,value){
  case 'sound':prefs.sound=!prefs.sound;write('settings',prefs);hud();if(modalPage==='settings')settings();else $('hud').querySelector('[data-act=sound]').focus({preventScroll:true});break
  case 'motion':prefs.motion=!prefs.motion;setMotion();write('settings',prefs);settings();break
  case 'settings':settings();break
- case 'mode':prefs.mode=prefs.mode==='real'?'training':'real';if(s){E.setSpeed(s,prefs.mode);save()}write('settings',prefs);render();if(modalPage==='settings')settings();else if(modalPage==='clock')show('City clock',clockPanel(s,btn));else toast(prefs.mode==='real'?'Real time · 1 day takes 24 hours':'Practice · Bills and time advance 1 day every 5 seconds');break
+ case 'mode':
+   if(value===prefs.mode)break
+   prefs.mode=value??(prefs.mode==='real'?'training':'real')
+   if(s){E.setSpeed(s,prefs.mode);save()}
+   write('settings',prefs);render()
+   if(modalPage==='settings')settings()
+   else if(modalPage==='clock')show('City clock',clockPanel(s,btn))
+   else toast('One game day takes '+dayLength(prefs.mode)+'.')
+   break
  case 'reset':show('Start over?',`<p>This will erase ${esc(s.name)}’s career, including all shipments and earnings in this browser.</p>${btn('settings','Keep playing')}${btn('erase','Erase career','secondary negative')}`);break
  case 'erase':s=null;save();place='city';setMotion();tab='work';page=1;draft={...draft,name:''};close();render();break
  case 'guide':guide();break

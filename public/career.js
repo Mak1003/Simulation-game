@@ -2,7 +2,7 @@ import {profile, syncCredit, drawable} from './credit.js'
 export {creditTerms, borrow, payoff, repay, syncCredit} from './credit.js'
 // Personal and company money are separate. A draw is never shipment income.
 import {countries, steps} from './rules.js'
-import {day, now, round, post} from './clock.js'
+import {day, now, round, post, restoreClock} from './clock.js'
 
 export const homes=['Shared room','Harbor studio','Waterfront loft']
 export function household(s,home=s.life.home){
@@ -12,6 +12,7 @@ export function household(s,home=s.life.home){
  return {rent,living,total:round(rent+living)}
 }
 export function initCareer(s){
+ restoreClock(s)
  profile(s)
  if(s.life){syncCredit(s);return s}
  const wallet=round(countries[s.country].initial*.05)

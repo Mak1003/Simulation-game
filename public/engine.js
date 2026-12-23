@@ -1,4 +1,4 @@
-import {day, now, round, post} from './clock.js'
+import {day, now, round, post, newClock} from './clock.js'
 export {speed, day, now, round, skip, setSpeed, advanceTo} from './clock.js'
 import {onSettlement} from './credit.js'
 import {initCareer} from './career.js'
@@ -31,7 +31,7 @@ export const products=[
  ['Glass bottles','Export','Hamburg, Germany','Nordlicht Kitchens','7010.90',12500,.94,1270,.045,19,'Empty non-sterile glass packing bottles, 250 cartons. Check breakage and food-contact rules.']
 ]
 export function newGame(profile,mode) {
- return initCareer({...profile,company:'',docs:0, cash:countries[profile.country].initial,history:[],ledger:[],deal:null,clock:{mode,start:Date.now(),stamp:Date.now()}})
+ return initCareer({...profile,company:'',docs:0, cash:countries[profile.country].initial,history:[],ledger:[],deal:null,clock:newClock(mode)})
 }
 export function level(s){return Math.min(5,1+Math.floor((s.history.length+1)/2))}
 export function newsImpact(feed) {

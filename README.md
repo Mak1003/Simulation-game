@@ -32,7 +32,7 @@ Choose **City map** on the opening screen to preview the seven locations. This t
 ## Time and money
 
 - Tap the time in the city or market, or open **Settings → City clock & seasons**. Wait for dawn, noon, dusk, night or the next season. Each country's ports use a representative time zone. Sunrise and sunset hours are approximate. Seasonal lighting, flowers, leaves, snow and monsoon rain follow the game calendar. Australia uses Southern Hemisphere seasons. India and Singapore have separate monsoon calendars. Turn animations off for still scenes.
-- Real time follows the device clock. Practice mode advances a day every five seconds, including time away. Skipping reviews, production, voyages, payment waits or seasons advances rent and loan interest. Switch to real time before leaving a practice career for a long period.
+- Real time follows the device clock. Practice mode advances one game hour per real minute, so a full day lasts 24 minutes. Choose either pace in Settings. Both clocks keep running while you’re away. Skipping reviews, production, voyages, payment waits or seasons advances rent and loan interest. Switch to real time before leaving a practice career for a long period.
 - Home manages a separate personal wallet. It starts with savings equal to 5% of the initial business capital. Rent and living costs are deducted every 30 game days. Unpaid bills appear as a negative wallet. Transfer an owner draw at the Bank between shipments. Neither personal spending nor loan proceeds count as shipment earnings.
 - Existing careers keep trade history, documents, clock and active quotes. Existing loans keep their original rates and dates. Overdue stages are applied on opening the save.
 
