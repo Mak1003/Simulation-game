@@ -1,3 +1,7 @@
+import * as C from './career.js'
+import * as X from './exchange.js'
+import {places, tours, signs, mountMap, stopMap, walk, navigateMap} from './city.js'
+import {districtUI, destination, objective} from './district.js'
 import {countries,steps,sources} from './rules.js'
 import {icon,ship,city,cash,pin,flag,person} from './art.js'
 import * as E from './engine.js'
@@ -22,6 +26,7 @@ function write(key,data){
 }
 let prefs=read('settings',{sound:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,mode:'real'})
 let s=read('career1',null), draft={country:'US',city:countries.US.cities[0],sex:'Male',name:'',role:'trader'}
+let place='city', options={}
 let page=1, modalPage='',tab='work',filter='All',offerId=0,size=1,pay=1,service=1,previewDeal,reviewIndex,feed,disconnected=false
 const player=()=>s||draft
 const base=()=>countries[player().country]
@@ -29,6 +34,7 @@ const num=(x,digits=2)=>x.toLocaleString('en-US',{minimumFractionDigits:digits,m
 const money=(x,exact=false,currency=base().money)=>x.toLocaleString(currency===base().money?base().locale:'en-US',{style:'currency',currency,currencyDisplay:'narrowSymbol',maximumFractionDigits:exact?2:0,minimumFractionDigits:exact?2:0})
 const signed=x=>(x>0?'+':'')+money(x,true)
 const save=()=>write('career1',s)
+if(s){C.initCareer(s);C.payLivingCosts(s);C.approve(s);save()}
 const external=(url,name)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(name)}<svg class="external" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6 1h9v9h-2V5L4 14l-2-2 9-9H6z"/></svg></a>`
 const btn=(action,caption,cls='secondary',attrs='')=>`<button class="${cls}" data-act="${action}" ${attrs}>${caption}</button>`
 const arrow=icon('arrow')
@@ -38,6 +44,7 @@ const statusBadge=(t,c='')=>`<span class="badge ${c}">${t}</span>`
 function frame(t,cls=''){
  return `<section class="shell ${cls}"><div class="frame"><div class="rim"><div class="inside">${t}</div></div></div></section>`
 }
+const district=districtUI({btn,row,primary,esc,money,date,num})
 let audio
 function chime(done=false){
  if(!prefs.sound)return
@@ -54,7 +61,8 @@ function chime(done=false){
 }
 function setMotion(){
  document.body.classList.toggle('still',!prefs.motion)
- animate(prefs.motion)
+ animate(prefs.motion&&!s)
+ if(s&&place==='city'&&$('walker')){stopMap();mountMap(s,prefs.motion)}
 }
 function hud(){
  $('hud').innerHTML=`<div class="brand" role="img" aria-label="Tilt Otter"><img class="otter-mark" src="otter-pixel.svg" alt=""><span class="title">TILT <span>OTTER</span></span></div>
@@ -62,10 +70,34 @@ function hud(){
  ${btn('guide',icon('book')+'<span>How to play</span>','hudbtn guide','aria-label="How to play"')}
  ${btn('sound',icon(prefs.sound?'speaker':'mute'),'hudbtn',`title="Turn sound ${prefs.sound?'off':'on'}" aria-label="Sound" aria-pressed="${prefs.sound}"`)}
  ${btn('settings',icon('settings'),'hudbtn','title="Settings" aria-label="Settings"')}</nav>`
+ if(s){
+   $('pin').innerHTML=place==='city'?`<div class="locator row">${flag(s.country)}${esc(s.city)}</div>`:''
+   return
+ }
  $('pin').innerHTML=`<div class="locator row">${pin}${esc(player().city)}</div>`
 }
 function select(id,label,value,pic,options){
- return `<label class="field"><span>${label}</span><div class="fieldbox">${pic}<b>${esc(options[value])}</b>${icon('down')}<select aria-label="${label}" id="${id}">${Object.entries(options).map(([k,v])=>`<option value="${esc(k)}" ${k===value?'selected':''}>${esc(v)}</option>`).join('')}</select></div></label>`
+ const menu=`<div class="fieldbox">${pic}<b>${esc(options[value])}</b>${icon('down')}<select aria-label="${label}" id="${id}">${Object.entries(options).map(([k,v])=>`<option value="${esc(k)}" ${k===value?'selected':''}>${esc(v)}</option>`).join('')}</select></div>`
+ const view=id==='city'?btn('citymap',icon('map')+' City map','textbtn small'):''
+ return `<div class="field"><div class="label between"><label for="${id}">${label}</label>${view}</div>${menu}</div>`
+}
+function tour(id){
+ if(s)return
+ const detail=`<h3 class="gold">${places[id][0]}</h3><p class="small">${tours[id]}</p>`
+ if(modal.open&&modalPage==='tour'){
+   modal.querySelector('.target').classList.remove('target')
+   modal.querySelector('[aria-current]').removeAttribute('aria-current')
+   const sign=modal.querySelector('[data-act="tour:'+id+'"]')
+   sign.classList.add('target')
+   sign.setAttribute('aria-current','step')
+   $('tour-detail').innerHTML=detail
+   return
+ }
+ modalPage='tour'
+ show(esc(draft.city),`<div class="row small">${flag(draft.country)} ${base().label} · Select a building to look around.</div>
+ <div class="tour-map">${signs(id,true)}</div>
+ <div id="tour-detail" aria-live="polite">${detail}</div>
+ ${btn('close','Back to setup','secondary')}`,true)
 }
 function intro(){
  const c=base()
@@ -87,9 +119,23 @@ function intro(){
  ${main}<div class="actions">${page===1?'':btn('back',icon('back'),'go-back','aria-label="Back"')}${primary('next',page===3?'Start career':'Continue',page===2&&!draft.name.trim())}</div>`,'intro')
 }
 function render(){
+ stopMap()
  hud()
+ const mapOpen=s&&place==='city'
  document.body.classList.toggle('playing',!!s)
- el.innerHTML=s?desk():intro()
+ document.body.classList.toggle('exploring',!!mapOpen)
+ el.innerHTML=!s?intro():mapOpen?district.map(s):desk()
+ if(mapOpen)mountMap(s,prefs.motion)
+}
+function enter(id){
+ $('toast').className=''
+ if(!s)return
+ if(id!=='city')s.at=id
+ place=id
+ tab=id===destination(s)&&!['market','hall'].includes(id)?'work':'place'
+ save()
+ render()
+ window.scrollTo(0,0)
 }
 function show(title,body,wide=false){
  modal.className=wide?'wide':''
@@ -128,7 +174,7 @@ function markets(which){
  if(news){write('seen',feed.news[0]?.time||0);ticker()}
  const tabs=['markets','rates','news'].map((k,i)=>btn(k,['Indices','Exchange rates','News'][i],'tab '+(which===k?'active':''))).join('')
  let content=''
- if(news)content=newsBox(E.newsImpact(feed),true)+feed.news.map(n=>`<article class="article"><div class="muted small">${esc(n.source)} · ${date(n.time*1000,true)}</div>${external(n.link,n.title)}</article>`).join('')||'No stories available.'
+ if(news)content=newsBox(E.newsImpact(feed),true)+tariffBox(X.tariffEvent(feed))+feed.news.map(n=>`<article class="article"><div class="muted small">${esc(n.source)} · ${date(n.time*1000,true)}</div>${external(n.link,n.title)}</article>`).join('')||'No stories available.'
  else if(fx)content=`<p class="small">Units per US dollar at the ${external('https://frankfurter.dev/','Frankfurter')} daily reference rate on ${esc(feed.fx.date)}. Actual bank spreads are excluded.</p><div class="list">${Object.entries(feed.fx.rates).map(([k,v])=>row(k,num(v,5))).join('')}</div>`
  else content=`<p class="small">Delayed quotes from Yahoo Finance. Each row shows its provider time and change from the previous close. ${feed.quotes.length-1} indices and Brent oil are tracked.</p><div class="list">${feed.quotes.map(q=>`<div class="quote-row"><div>${external('https://finance.yahoo.com/quote/'+encodeURIComponent(q.symbol)+'/',q.name)}<div class="small muted">${date(q.time*1000,true)}</div></div><span class="mono">${num(q.value)}</span>${delta(q.change)}</div>`).join('')}</div>`
  show('Market watch',`<nav class="tabs">${tabs}</nav><div class="small muted">${disconnected||!feed.feeds?.[news?'news':fx?'fx':'quotes']||Date.now()-feed.updated*1000>3600000?'Saved snapshot':'Feeds checked'} · ${date(feed.updated*1000,true)} · May be delayed</div>`+content,true)
@@ -144,11 +190,11 @@ async function refresh(){
    disconnected=false
    if(changed){
      ticker()
-     if(s && s.docs===5 && tab==='work' && !s.deal && !modal.open)render()
+     if(s&&!modal.open&&(place==='market'||el.querySelector('[data-loading]')))render()
    }
  }catch{
    disconnected=true
-   if(!feed){feed=await (await fetch('snapshot.json')).json();ticker()}
+   if(!feed){feed=await (await fetch('snapshot.json')).json();ticker();if(el.querySelector('[data-loading]'))render()}
  }
 }
 function guide(){
@@ -156,11 +202,12 @@ function guide(){
  show('How to play',`
  <div class="guide-intro"><img src="otter.svg" alt="Tilt Otter tips teal sunglasses and carries a tiny orange shipping container"><div><h3>Tilt Otter</h3><div class="small">An International Trade Simulator</div><p>Learn the trade. Build your empire.</p></div></div>
  <p>Grow a trading business using virtual money. Your port, customers and contracts are fictional. Use an invented name. Nothing here files a real form or moves money.</p>
- <div class="note"><h3>1. Set up your business</h3><p>Choose a country, home port and character. Traders own goods. Sales agents introduce customers and earn a fee. Complete five guided steps before taking orders.</p></div>
- <div class="note"><h3>2. Price a deal</h3><p>Compare costs, shipment terms and the date you get paid. An import buys from an overseas supplier for a local customer. An export sources goods locally for a foreign buyer.</p></div>
- <div class="note"><h3>3. Move the goods</h3><p>Check classification, prepare documents, arrange carriage, clear customs and reconcile payment. Close each file to unlock larger orders and better commission rates.</p></div>
- <h3>Time and progress</h3><p>Real time continues while you’re away. In practice mode a day lasts 5 seconds. You can change the clock in Settings or skip a waiting period. Decisions and filings take place when you act. Your career saves in this browser.</p>
- <h3>Real data and game estimates</h3><p>Exchange rates affect settlement. Shipping headlines and Brent price moves affect new freight quotes. Market data can be delayed or cached. Prices, transit days, duty rates, losses and tax estimates are illustrative.</p>
+ <h3>Explore the city</h3><p>Tap a building or select it with the arrow keys and press Enter. The gold sign marks your next stop. Use City or Escape to get back to the map. Home shows rent and personal savings. Visit the bank for financing or a transfer to your wallet.</p>
+ <div class="note"><h3>1. Set up your business</h3><p>Choose a country, home port and character. Traders own goods. Sales agents introduce customers and earn a fee. Complete five applications. Check the evidence and wait for review or skip to the decision.</p></div>
+ <div class="note"><h3>2. Price a deal</h3><p>At the market, compare suppliers, choose a buyer and try one counteroffer per buyer and product. Higher reputation and demand help. Compare costs, shipment terms and the date you get paid. An import buys from an overseas supplier for a local customer. An export sources goods locally for a foreign buyer.</p></div>
+ <div class="note"><h3>3. Move the goods</h3><p>Verify documents at the warehouse, dispatch and clear goods at the port, then settle at the bank. Close each file to unlock larger orders and better commission rates.</p></div>
+ <h3>Time and progress</h3><p>Real time continues while you’re away. In practice mode a day lasts 5 seconds. You can change the clock in Settings or skip a waiting period. Both advance bills and loan interest. Personal savings start at 5% of your company capital, in a separate wallet. Decisions and filings take place when you act. Your career saves in this browser.</p>
+ <h3>Real data and game estimates</h3><p>Exchange rates affect settlement. Shipping headlines and Brent price moves affect new freight quotes. Market data can be delayed or cached. Prices, transit days, duty rates, losses and tax estimates are illustrative. Product demand and supply prices rotate every seven game days. Recent tariff headlines may shift modeled import duty. These effects are fictional.</p>
  <p class="small muted">This scenario assumes ordinary commercial goods, registered businesses and a broker. Product, origin, tax, sanctions and licensing checks vary. Use the official links to verify actual requirements.</p>
  <div class="links">${external(sources.docs,'Trade documents')}${external(sources.terms,'Incoterms® rules')}${external(sources.pay,'Payment methods')}</div>`,true)
 }
@@ -169,7 +216,7 @@ function settings(){
  const toggle=(label,id,on)=>`<div class="between"><strong>${label}</strong>${btn(id,on?'On':'Off','tab '+(on?'active':''),`aria-pressed="${on}"`)}</div>`
  show('Settings',toggle('Sound effects','sound',prefs.sound)+toggle('Animations & ticker','motion',prefs.motion)+`
  <div class="between"><strong>Game clock</strong>${btn('mode',prefs.mode==='real'?'Real time':'Practice','tab active')}</div>
- <p class="small muted">Real time uses your device clock. In practice mode one day takes five seconds. Switching keeps elapsed progress.</p>
+ <p class="small muted">Real time uses your device clock. In practice mode one day takes five seconds. Rent and interest also advance while you’re away. Switch back to real time before taking a long break.</p>
  ${s?`<p class="small">Your single career is saved automatically in this browser.</p>${btn('reset','Start a new career','secondary negative')}`:''}`)
 }
 function commonAction(id,value){
@@ -177,17 +224,19 @@ function commonAction(id,value){
  case 'sound':prefs.sound=!prefs.sound;write('settings',prefs);hud();if(modalPage==='settings')settings();else $('hud').querySelector('[data-act=sound]').focus({preventScroll:true});break
  case 'motion':prefs.motion=!prefs.motion;setMotion();write('settings',prefs);settings();break
  case 'settings':settings();break
- case 'mode':prefs.mode=prefs.mode==='real'?'training':'real';if(s){E.setSpeed(s,prefs.mode);save()}write('settings',prefs);render();if(modalPage==='settings')settings();else toast(prefs.mode==='real'?'Real time · 1 day takes 24 hours':'Practice · 1 day takes 5 seconds');break
+ case 'mode':prefs.mode=prefs.mode==='real'?'training':'real';if(s){E.setSpeed(s,prefs.mode);save()}write('settings',prefs);render();if(modalPage==='settings')settings();else toast(prefs.mode==='real'?'Real time · 1 day takes 24 hours':'Practice · Bills and time advance 1 day every 5 seconds');break
  case 'reset':show('Start over?',`<p>This will erase ${esc(s.name)}’s career, including all shipments and earnings in this browser.</p>${btn('settings','Keep playing')}${btn('erase','Erase career','secondary negative')}`);break
- case 'erase':s=null;save();tab='work';page=1;draft={...draft,name:''};close();render();break
+ case 'erase':s=null;save();place='city';setMotion();tab='work';page=1;draft={...draft,name:''};close();render();break
  case 'guide':guide();break
+ case 'citymap':tour('hall');break
+ case 'tour':tour(value);break
  case 'capital':show('Starting capital',`<p>You start with ${money(base().initial)} ${base().money} in virtual funds. The amount is fixed for each country.</p><p>Traders use it to pay suppliers and freight. Agents earn a commission without buying cargo. No real payment is required.</p>${btn('close','Got it','primary')}`);break
  case 'markets':case 'news':case 'rates':if(feed)markets(id);else toast('Loading market data…');break
  case 'close':close();break
  case 'next':
   if(page===2&&!draft.name.trim())return
   if(page<3)page++
-  else {draft.name=draft.name.trim();s=E.newGame(draft,prefs.mode);save()}
+  else {draft.name=draft.name.trim();s=E.newGame(draft,prefs.mode);place='city';setMotion();save();window.scrollTo(0,0)}
   render()
   if(page===2)$('name').focus({preventScroll:true})
   break
@@ -205,9 +254,11 @@ document.addEventListener('change',e=>{
 })
 document.addEventListener('input',e=>{
  if(e.target.id==='name'){draft.name=e.target.value;document.querySelector('[data-act=next]').disabled=!draft.name.trim()}
- if(e.target.id==='company')modal.querySelector('[data-act=file]').disabled=!e.target.value.trim()
+ if(e.target.id==='company')modal.querySelector('[data-act=file]').disabled=e.target.value.trim().length<2
 })
 document.addEventListener('keydown',e=>{
+ if(s&&place==='city'&&!modal.open)navigateMap(e)
+ if(e.key==='Escape'&&s&&place!=='city'&&!modal.open)enter('city')
  if(e.key==='Enter' && e.target.id==='name')document.querySelector('[data-act=next]').click()
  if(e.key==='Enter' && e.target.id==='company')modal.querySelector('[data-act=file]').click()
 })
@@ -215,6 +266,7 @@ document.addEventListener('click',e=>{
  const button=e.target.closest('button[data-act]')
  if(!button||button.disabled)return
  const [id,value]=button.dataset.act.split(':')
+ if(s&&C.payLivingCosts(s))save()
  commonAction(id,value)
  chime(['file','next','sign','finish'].includes(id))
 })
@@ -227,16 +279,34 @@ function desk(){
  const stats=`<div class="profile row">${person(s.sex==='Female')}
   <div class="grow"><h3>${esc(name)}</h3><p class="small">${s.role==='agent'?'Sales agent':'Trader'} · Level ${E.level(s)}</p></div>
   <div style="text-align:right"><div class="meta muted">Cash · ${base().money}</div><div class="balance">${money(s.cash)}</div></div></div>`
- const tabs=[['work',ready?(s.deal?'Shipment':'Trade board'):'Setup'],['docs','Files'],['bank','Ledger']]
+ const goal=destination(s)
+ const tabs=[['place',places[place][0]]]
+ if(place===goal&&place!=='market'&&place!=='hall')tabs.push(['work',!ready?'Setup':'Shipment'])
+ if(place!=='office'||goal==='office'||tab==='docs')tabs.push(['docs','Files'])
+ tabs.push(['bank','Ledger'])
  const nav=`<nav class="tabs">${tabs.map(([k,t])=>btn('tab:'+k,t,'tab '+(k===tab?'active':''))).join('')}</nav>`
- let body=tab==='docs'?files():tab==='bank'?bank():!ready?setup():!feed?'<p>Loading market data…</p>':s.deal?activeDeal():orders()
- return frame(stats+nav+'<div class="stack">'+body+`<div class="between footnote small muted">${btn('mode',icon('clock')+(s.clock.mode==='real'?'Real time':'Practice'),'textbtn')}<span id="today">${date(E.now(s))}</span></div></div>`,'desk')
+ const back=`<div class="between return">${btn('go:city',icon('back')+' City','secondary')}<span class="row">${flag(s.country)} ${esc(s.city)}</span><span class="gold">${icon('star')} ${s.life.reputation}</span></div>`
+ let body
+ const next=()=>btn('go:'+goal,`<span class="grow">${objective(s)} · ${places[goal][0]}</span>`+arrow,'tile current')
+ const work=()=>!ready?setup():!feed?'<p data-loading>Loading market data…</p>':s.deal?activeDeal():orders()
+ if(tab==='docs')body=files()
+ else if(tab==='bank')body=bank()
+ else if(tab==='work')body=work()
+ else if(place==='home')body=district.home(s)
+ else if(place==='bank')body=(goal==='bank'?next():'')+district.finance(s)
+ else if(place==='warehouse')body=(s.deal?next():'')+district.warehouse(s)
+ else if(place==='port')body=(s.deal||goal==='port'?next():'')+district.port(s)
+ else if(place==='market')body=s.deal?'<h2>Trade board</h2><p>Close your current shipment before signing another deal.</p>'+next():!feed?'<p data-loading>Loading market data…</p>':(ready?'':next())+orders()
+ else if(place==='hall')body=ready?'<h2>City Hall</h2><p>All five documents are on file.</p>'+files():setup()
+ else body=next()+files()
+ return frame(back+stats+nav+'<div class="stack">'+body+`<div class="between footnote small muted">${btn('mode',icon('clock')+(s.clock.mode==='real'?'Real time':'Practice'),'textbtn')}<span id="today">${date(E.now(s))}</span></div></div>`,'desk')
 }
 function setup(){
  return `<div class="between"><h2>Business setup</h2><span class="meta gold">${s.docs} / 5</span></div>
- <p class="small row">${flag(s.country)} ${esc(s.city)}, ${base().label}</p>
- ${steps(s).map((step,i)=>btn('step:'+i,`<span class="num">${i<s.docs?icon('check'):i+1}</span><span class="grow">${step.name}</span>`+icon(i>s.docs?'lock':i<s.docs?'document':'chevron'),'tile '+(s.docs===i?'current':i<s.docs?'complete':''),i>s.docs?'disabled':'')).join('')}
- ${primary('step:'+s.docs,s.docs?'Continue setup':'Prepare documents')}`
+
+ ${s.pending?district.pending(s):''}
+ ${steps(s).map((step,i)=>btn('step:'+i,`<span class="num">${i<s.docs?icon('check'):i+1}</span><span class="grow">${step.name}</span>`+icon(i>s.docs?'lock':i<s.docs?'document':'chevron'),'tile '+(s.docs===i?'current':i<s.docs?'complete':''),(i>s.docs||i===s.docs&&s.pending)?'disabled':'')).join('')}
+ ${s.pending?'':primary('step:'+s.docs,s.docs?'Continue setup':'Prepare documents')}`
 }
 function quiz(ask,correct,wrong,key,act,hint){
  const answers=[btn('ok:'+act,correct,'secondary answer'),btn('incorrect',wrong,'secondary answer')]
@@ -244,19 +314,31 @@ function quiz(ask,correct,wrong,key,act,hint){
  return `<strong>${ask}</strong><div class="stack quiz">${answers.join('')}<div class="explain" role="status" hidden>${hint}</div></div>`
 }
 function stepDialog(i){
- if(i>s.docs)return
+ if(i>s.docs||i===s.docs&&s.pending)return
+ if(i===s.docs&&destination(s)!==place)return enter(destination(s))
  const c=base(),r=steps(s)[i]
  const filed=i<s.docs
  modalPage='filing'
  let body=`<div class="row small">${flag(s.country)} ${c.label} · ${filed?'On file':'Practice application'}</div>
  <p>${r.body}</p><div class="small">${external(r.link,r.source)}</div>`
  if(filed){
-  body+=`<div class="list">${row('Status','On file','mint')}${row('Founder',esc(s.name))}${i===0?row('Office',esc(s.city)):row('Company',esc(s.company))}${row('Game record','SIM-'+s.country+'-00'+(i+1))}</div>`
+  body+=`<div class="list">${row('Status','On file','mint')}${row('Founder',esc(s.name))}${i===0?row('Office',esc(s.city)):row('Company',esc(s.company))}${row('Game record','SIM-'+s.country+'-00'+(i+1))}${s.filings[i]?row('Submitted',date(s.filings[i].submitted,true))+row('Approved',date(s.filings[i].due,true)):''}</div>`
  }else if(r.company){
    body+=`<label class="field company"><span>Company name</span><input class="entry" autocomplete="off" id="company" placeholder="e.g. Horizon Trade" maxlength="34"></label>
-    <div class="muted small">We’ll add “${esc(c.suffix)}” for your company. Use a fictional business name.</div>${primary('file','Register company',true)}`
+    <div class="muted small">We’ll add “${esc(c.suffix)}” for your company. Use a fictional business name.</div>${primary('file','Submit registration',true)}`
  }else{
-  body+=quiz(r.ask,r.good,r.bad,i+s.country.charCodeAt(0),'file','Check the guidance above and try again.')+`<div class="file-action" hidden>${primary('file',i===4?(s.role==='agent'?'Sign agreement':'Complete setup'):'File document')}</div>`
+  body+=quiz(r.ask,r.good,r.bad,i+s.country.charCodeAt(0),'file','Check the guidance above and try again.')+`<div class="file-action" hidden>${primary('file','Submit for review')}</div>`
+ }
+ if(!filed){
+   const proof=['Proof of address','Founder documents',c.entity,c.code+' confirmation','Business bank account'][i]
+   const evidence=i===0?'Office in '+esc(s.city):'SIM-'+s.country+'-00'+i
+   const wrong=i===0?'Office in '+esc(c.cities.find(t=>t!==s.city)):'SIM-'+s.country+'-009'
+   const choices=[`<option value="match">${evidence}</option>`,`<option value="wrong">${wrong}</option>`]
+   if(i%2)choices.reverse()
+   const form=`<div class="list">${row('Applicant',esc(i>1?s.company:s.name))}${row('Home office',esc(s.city))}${row(proof,evidence)}${row('Game review',C.reviewHours[i]+' hours')}</div>
+   <label class="field evidence"><span>Attach the matching record</span><select id="proof" class="entry"><option value="">Select evidence</option>${choices.join('')}</select></label>
+   <div role="alert" id="filing-error" class="negative" hidden></div>`
+   body=form+body
  }
  body+='<div class="small muted">Training only · No real submission or official fee</div>'
  show(r.name,body)
@@ -264,9 +346,9 @@ function stepDialog(i){
 function bank(){
  let result=s.history.reduce((v,d)=>v+d.net,0)+(s.deal?.net||0)
  return `<div class="between"><h2>Cash ledger</h2>${statusBadge(base().money)}</div><div class="list">
- ${row('Opening capital',money(base().initial,true))}${row('Realized earnings',signed(result),result>=0?'mint':'negative')}${row('Available cash',money(s.cash,true),'total mint')}</div>
+ ${row('Opening capital',money(base().initial,true))}${row('Shipment earnings',signed(result),result>=0?'mint':'negative')}${s.deal&&s.deal.stage<4?row('Open shipment cash flow',signed(E.round(s.ledger.filter(t=>t.n===s.deal.number).reduce((a,t)=>a+t.amount,0)))):''}${row('Owner draws and financing',signed(E.round(s.ledger.filter(t=>!t.n).reduce((a,t)=>a+t.amount,0))))}${row('Available cash',money(s.cash,true),'total mint')}</div>
  <div class="between"><h3>Transactions</h3>${btn('csv','Export CSV','textbtn small')}</div>
- ${s.ledger.map(t=>`<div class="between line"><div>${esc(t.what)}<div class="muted small">#${t.n} · ${date(t.date)}</div></div><b class="${t.amount<0?'negative':'mint'}">${signed(t.amount)}</b></div>`).join('')}
+ ${s.ledger.map(t=>`<div class="between line"><div>${esc(t.what)}<div class="muted small">${t.n?'#'+t.n:'Bank'} · ${date(t.date)}</div></div><b class="${t.amount<0?'negative':'mint'}">${signed(t.amount)}</b></div>`).join('')}
  ${row('Starting capital',signed(base().initial),'mint')}`
 }
 function csv(){
@@ -288,16 +370,63 @@ function files(){
  ${s.history.map((d,i)=>btn('record:'+i,`<span class="grow">#${d.number} · ${d.product}</span><span class="${d.net>=0?'mint':'negative'}">${signed(d.net)}</span>`+icon('chevron'),'tile')).join('')}
  ${s.deal||s.history.length?'':'<p class="small">Accepted contracts and completed shipments will be saved here.</p>'}`
 }
+const change=n=>(n>0?'+':'')+E.round(n*100)+'%'
+function tariffBox(event){
+ const story=event.story
+ return `<div class="note"><h3>Model import duty <span class="gold">${event.points>0?'+':''}${event.points} pp</span></h3>
+ ${story?`<p class="small">${external(story.link,story.title)}</p>`:''}
+ <p class="small">A recent headline about a tariff increase adds two percentage points to simulated import duty. A cut removes one. This worldwide game scenario does not determine the actual tariff on your goods.</p></div>`
+}
+function price(overrides={}){
+ return E.offer(s,feed,offerId,size,pay,service,{...options,...overrides})
+}
+function sourcing(d){
+ const q=d.quote
+ function buttons(key){
+  return `<div class="quotes">${[0,1].map(i=>{
+   const t=price({[key]:i})
+   const seller=key==='supplier'
+   const who=seller?t.quote.sellerName:t.quote.buyerName
+   const amount=seller?(t.importDeal?t.invoice:t.local):t.gross
+   const info=seller?(i?'4% off · 5 days to prepare':'Stock ready'):(i?'3.5% premium · Net 30 only':'Standard customer')
+   return btn(key+':'+i,`<b>${who}</b><span class="small">${info}</span><span class="mono">${money(amount,true)}</span>`,
+    'choice '+(q[key]===i?'active':''),`aria-pressed="${q[key]===i}"`)
+  }).join('')}</div>`
+ }
+ const bid=q.bid
+ return `<div class="between"><h3>Source the goods</h3><span class="small muted">Supply ${change(d.market.supply)}</span></div>
+ ${buttons('supplier')}
+ <div class="between"><h3>Choose a buyer</h3><span class="small muted">Demand ${change(d.market.demand)}</span></div>
+ ${buttons('buyer')}
+ <div class="note"><h3>Negotiate with ${q.buyerName}</h3>
+ ${bid?`<p class="small" role="status">${bid.agreed===bid.ask?'Buyer accepted your price.':bid.agreed?'Buyer made a counteroffer.':'Buyer declined the increase.'} You asked for +${bid.ask}%. The quote now includes +${bid.agreed}%.</p>`:
+ `<p class="small">Ask for a higher sale price once per buyer and product this round. Demand and reputation affect your leverage. A high ask can lead to a lower counteroffer.</p>
+ <div class="row bidding">${[2,5,8].map(v=>btn('bid:'+v,'+'+v+'%','secondary grow',s.docs<5?'disabled':'')).join('')}</div>`}
+ </div>`
+}
+function shipping(d){
+ return `<div class="between"><h3>Container</h3><span class="small muted">${d.cargo.cube} m³ · ${num(d.cargo.kg,0)} kg</span></div>
+ <div class="tabs boxes">${X.containers.map((t,i)=>btn('box:'+i,['LCL','20 ft FCL','40 ft FCL'][i],'tab '+(d.quote.box===i?'active':''))).join('')}</div>
+ <p class="small">${d.cargo.description} · ${d.quote.box?'Dedicated capacity':'Shared load adds three days'} · ${d.quote.lead?'5 days to prepare':'Ready to ship'}</p>
+ <details><summary>How many containers do I need?</summary>${district.limits()}</details>
+ <h3>Choose a forwarder</h3>
+ <div class="stack carriers">${X.forwarders.map((f,i)=>{
+   const t=E.offer(s,feed,offerId,size,pay,i,options)
+   return btn('service:'+i,`<div class="grow"><b>${f}</b><p>${t.sailing.name} · ${t.days} days</p></div><span>${money(t.freight,true)}</span>`+(service===i?icon('check'):''),'tile '+(service===i?'current':''))
+ }).join('')}</div>`
+}
 function orders(){
  const lvl=E.level(s)
- return `<div class="between"><h2>Trade board</h2>${btn('news',icon('news')+' Freight news','textbtn small')}</div>
- <p class="small">${s.role==='agent'?'Estimated fees for connecting a buyer and seller.':'Estimated profit after costs.'} Quotes use one lot and a sight letter of credit.</p>
+ return `<div class="between"><h2>Trade board</h2>${btn('news',icon('news')+' Trade news','textbtn small')}</div>
+ <p class="small">${s.role==='agent'?'Estimated fees for connecting a buyer and seller.':'Estimated profit after costs.'} One lot · sight L/C · shared freight.</p>
+ <p class="small muted" data-period="${X.cycle(s,0).period}">Simulated demand and supplier prices change weekly. Next update ${date(X.cycle(s,0).ends)}.</p>
+ ${s.docs===5?btn('week','Advance to next market week','textbtn small'):''}
  <nav class="switcher">${['All','Import','Export'].map(k=>btn('filter:'+k,k,'tab '+(filter===k?'active':''))).join('')}</nav>
  ${E.products.map((_,i)=>{
    const d=E.offer(s,feed,i)
    if(filter!=='All'&&d.way!==filter)return ''
    return btn('offer:'+i,`<div class="row">${statusBadge(d.way,d.way.toLowerCase())}<h3>${d.product}</h3><span class="${d.profit>=0?'mint':'negative'}">${signed(d.profit)}</span></div>
-    <div class="between"><p>${d.importDeal?'From':'To'} ${d.port} · ${d.days} days</p>${icon('chevron')}</div>`,'tile order')
+    <div class="between"><p>${d.importDeal?'From':'To'} ${d.port} · ${d.days} days</p>${icon("chevron")}</div><div class="quote-trend">Demand ${change(d.market.demand)} · Sourcing ${change(d.market.supply)}</div>`,'tile order')
  }).join('')}
  <div class="muted small">${lvl<5?`Complete ${lvl*2-1-s.history.length} more ${lvl*2-1-s.history.length===1?'deal':'deals'} to unlock ${lvl+1}× lots${s.role==='agent'?' and higher commission':''}.`:'Maximum tier · up to 5× lots'}</div>`
 }
@@ -318,30 +447,34 @@ function termInfo(d){
  const seller=d.agent?'the seller':d.importDeal?'the supplier':'you'
  return [`${buyer} pay${buyer==='You'?'':'s'} ${seller} at signing for a 3.5% discount. The buyer carries non-delivery risk.`,
  `A bank pays ${seller} against compliant documents at dispatch. The local trader pays a 1.2% bank fee${d.importDeal?' and deposits full collateral at signing':''}. Discrepancies can delay payment.`,
- `${buyer} pay${buyer==='You'?'':'s'} ${seller} 30 days after delivery. The invoice includes a 5.5% premium.${d.risk?' This game models a '+d.risk+'% chance of collecting only 80% of the invoice.':' Payment remains exposed to currency changes.'}`][pay]
+ `${buyer} pay${buyer==='You'?'':'s'} ${seller} 30 days after delivery. The invoice includes a 5.5% premium. Payment remains exposed to currency changes.${d.risk&&!d.importDeal?' There is a '+d.risk+'% chance of collecting only 80% of the export invoice.':''}`][d.quote.buyer&&!d.importDeal?2:pay]
 }
 function proposal(keep=false){
  const st=keep?modal.scrollTop:0
  modalPage='proposal'
- const d=previewDeal=E.offer(s,feed,offerId,size,pay,service)
+ const d=previewDeal=price()
  const level=E.level(s)
  show(d.product,`
   <div class="row">${statusBadge(d.way,d.way.toLowerCase())}<strong>${d.partner}</strong></div>
-  <div class="note"><h3>${d.from} → ${d.to}</h3><p>${num(d.qty,0)} units · ${d.days} days at sea</p><p class="small">${d.incoterm} · Incoterms® 2020</p></div>
+  <div class="note"><h3>${d.from} → ${d.to}</h3><p>${num(d.qty,0)} units · ${d.days} days in transit</p><p class="small">${d.incoterm} · Incoterms® 2020</p></div>
   <div class="between"><strong>Order size</strong><span class="muted small">Level ${level} · up to ${level}×</span></div>
   <nav class="switcher">${Array.from({length:5},(_,i)=>btn('size:'+(i+1),(i+1)+'×','tab '+(size===i+1?'active':''),i>=level?'disabled':'')).join('')}</nav>
-  <strong>Payment terms</strong>
-  <nav class="tabs">${E.terms.map((t,i)=>btn('pay:'+i,t.short,'tab '+(pay===i?'active':''))).join('')}</nav>
+  ${sourcing(d)}
+  ${d.importDeal&&d.quote.buyer?`<p class="small gold">This local buyer pays 30 days after delivery with a ${d.risk}% chance of paying only 80%. The overseas supplier still gets full payment on the terms below.</p>`:''}
+  <strong>International payment terms</strong>
+  <nav class="tabs">${E.terms.map((t,i)=>btn('pay:'+i,t.short,'tab '+(d.term.id===t.id?'active':''),d.quote.buyer&&!d.importDeal&&i!==2?'disabled':'')).join('')}</nav>
   <div class="note"><h3>${d.term.name}</h3><p class="small">${termInfo(d)}</p></div>
   ${d.agent?`<p class="small">As the seller’s agent, earn ${num(d.commission*100)}% of cross-border collections less freight, after delivery and payment. The trading parties pay all costs.</p>`:''}
-  <strong>Ocean service</strong>
-  <nav class="tabs">${E.shippingOptions.map((t,i)=>btn('service:'+i,t.name,'tab '+(service===i?'active':''))).join('')}</nav>
-  <p class="small">${d.sailing.info} <b class="gold">${d.days} days · ${money(d.freight,true)}</b></p>
+  ${shipping(d)}
+  <h3>Deal forecast</h3>
   ${amounts(d)}
+  ${d.importDeal?`<details><summary>Model duty · base ${change(d.baseDuty)} · current ${change(d.dutyRate)}</summary>${tariffBox(d.tariff)}</details>`:''}
+  ${!d.agent?row('Cash required',money(d.required,true),d.required>s.cash?'negative':'mint'):''}
   <p class="small muted">Reference rate on ${d.fxDate}. Foreign invoices use the available rate when paid. Local prices and freight lock at signing. Costs, duty and taxes are estimates. Recoverable taxes are not refunded in this exercise.</p>
   <details><summary>What set the freight quote?</summary>${newsBox(d.impact,true)}<p>Brent daily move × 0.3 adds ${num(d.fuelPct*100)}% to base freight, capped at ±4%. All effects are simulated.</p></details>
-  ${d.required>s.cash?'<p class="negative">Insufficient working capital. Try a smaller order or another payment option.</p>':''}
-  ${primary('sign',d.agent?'Accept mandate':'Sign contract',d.required>s.cash)}`,true)
+  ${d.required>s.cash?'<p class="negative">Insufficient working capital. Try a smaller lot or visit the bank to borrow.</p>':''}
+  ${s.docs<5?'<p class="gold">Complete business setup to negotiate or sign.</p>':primary('sign',d.agent?'Accept mandate':'Sign contract',d.required>s.cash)}`,true)
+ modal.querySelector('.modal-top').insertAdjacentHTML('beforeend',`<div class="forecast">${d.agent?'Fee':'Profit'} <b class="${d.profit<0?'negative':'mint'}">${signed(d.profit)}</b></div>`)
  modal.scrollTop=st
 }
 
@@ -366,7 +499,7 @@ function cargoSteps(d){
  hint:'A pro forma invoice is a quotation. Look for the document issued by the carrier.',
  caption:imp?'Confirm release & deliver':'Confirm buyer delivery',link:sources.docs},
  {title:d.agent?'Commission settlement':'Payment reconciliation',body:
- (d.term.id==='credit'?'The 30-day payment period has elapsed. Match the bank credit to the invoice and check for any shortfall.':
+ (d.importDeal&&d.quote?.buyer?'Check the local customer’s Net 30 payment separately from the overseas supplier invoice.':d.term.id==='credit'?'The 30-day payment period has elapsed. Match the bank credit to the invoice and check for any shortfall.':
  d.term.id==='lc'?'The bank settled at dispatch against compliant documents. An L/C examines the documents. It does not inspect the product quality.':
  'The overseas invoice was paid at signing. Match the original bank transfer to the commercial invoice and proof of delivery.')+
  (d.agent?' The principal releases your commission only after payment and delivery.':' Reconcile local costs, foreign exchange and fees.'),
@@ -377,35 +510,38 @@ function cargoSteps(d){
 }
 function meter(d){
  let elapsed=E.now(s)
- let total=(d.stage===2?d.days:30)*E.day
+ let total=(d.stage===1?d.quote.lead:d.stage===2?d.days:30)*E.day
  let remaining=Math.max(0,d.due-elapsed)
- let pct=Math.max(0,100*(1-remaining/total))
+ let pct=Math.min(100,Math.max(0,100*(1-remaining/total)))
  let seconds=Math.ceil(remaining/E.day*E.speed[s.clock.mode]/1000)
  let label=seconds>=86400?Math.floor(seconds/86400)+'d ':''
  label+=[Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60].map(x=>String(x).padStart(2,'0')).join(':')
- return `<div class="between"><strong>${d.stage===2?'At sea':'Waiting for payment'}</strong><span class="mono gold">${label}</span></div>
- <div class="progress"><div style="width:${pct}%"></div></div>
- <p class="small">${d.stage===2?'Arrival':'Due'} · ${date(d.due,true)} (game time)</p>`
+ return `<div class="between"><strong>${d.stage===1?'Supplier preparing':d.stage===2?'At sea':'Waiting for payment'}</strong><span class="mono gold">${label}</span></div>
+ ${d.stage===2?`<div class="sea-route" role="img" aria-label="${Math.floor(pct)}% of transit time elapsed"><span style="left:${pct}%">${ship}</span></div>
+ <div class="between small route-labels"><span>${d.from.split(',')[0]}</span><b class="gold">${Math.floor(pct)}%</b><span>${d.to.split(',')[0]}</span></div>`:`<div class="progress"><div style="width:${pct}%"></div></div>`}
+ <p class="small">${d.stage===2?'Arrival':d.stage===1?'Ready':'Due'} · ${date(d.due,true)} (game time)</p>`
 }
 function activeDeal(){
  const d=s.deal
  const header=`<div class="between"><div class="meta gold">Shipment #${d.number} · ${d.way}</div>${btn('record:active',icon('document')+' View file','textbtn small')}</div>
-  <h2>${d.product}</h2><p class="small">${d.from} → ${d.to} · ${d.term.short}</p>`
+  <h2>${d.product}</h2><p class="small">${d.from} → ${d.to} · ${d.term.short}</p>${d.stage<4?district.booking(d):''}`
  if(d.stage===4){
    const next=E.level({...s,history:[d,...s.history]})
    return header+`<div class="note settlement">
     ${d.net>0&&!d.loss?'<img src="otter.svg" alt="">':''}
     <h3>Trade complete!</h3>
     <p>${d.agent?'Commission earned':'Realized profit'} <strong class="${d.net>=0?'mint':'negative'}">${signed(d.net)}</strong></p>
-    ${d.loss?'<p class="negative">The buyer only paid 80%. The remaining amount was written off in this credit-risk scenario.</p>':''}
+    ${d.loss?`<p class="negative">${d.importDeal?'The local customer paid only 80% of the resale price. The foreign supplier was paid in full.':'The foreign buyer paid only 80% of the invoice.'} The rest was written off.</p>`:''}
     <p class="small">Expected ${signed(d.profit)} · Difference ${signed(E.round(d.net-d.profit))}</p></div>
-    <div class="list">${row('Starting balance',money(d.opening,true))}${row('Cash after trade',money(s.cash,true),'mint')}${row('Actual settlement rate',num(d.paidRate,4))}</div>
+    <div class="list">${row('Starting balance',money(d.opening,true))}${row('Cash after trade',money(d.closing??s.cash,true),'mint')}${row('Actual settlement rate',num(d.paidRate,4))}</div>
+    ${d.repGain?`<p class="small gold">${icon('star')} +${d.repGain} reputation · ${s.life.reputation} / 100</p>`:''}
     ${next>E.level(s)?`<p class="gold">${icon('star')} Level ${next} reached! ${next}× orders unlocked${d.agent?' with higher commission rates':''}.</p>`:''}
     ${primary('finish','Close file & find next deal')}`
  }
  if(d.due>E.now(s)){
-  return header+`<div class="meter"><div id="countdown">${meter(d)}</div>${btn('skip',d.stage===2?'Skip to arrival':'Skip to due date')}</div>
-   <div class="note"><h3>${d.stage===2?'Shipment in transit':'Trade credit'}</h3><p>${d.stage===2?'The carrier has issued the on-board bill of lading. '+(d.term.id==='lc'?'The documents matched the letter of credit and the bank has paid.':'Use the shipment file to check the cargo documents.'):'Payment is due 30 days after delivery. The final conversion uses the available rate at reconciliation.'}</p></div>
+   if(d.stage===1)return header+`<div class="meter"><div id="countdown">${meter(d)}</div>${btn('skip','Skip to cargo ready')}</div><p>${d.quote.sellerName} needs five days to prepare this discounted order. Book freight when the goods are ready.</p>`
+   return header+`<div class="meter"><div id="countdown">${meter(d)}</div>${btn('skip',d.stage===2?'Skip to arrival':'Skip to due date')}</div>
+   <div class="note"><h3>${d.stage===2?'Shipment in transit':'Trade credit'}</h3><p>${d.stage===2?'The carrier has issued the on-board bill of lading. '+(d.term.id==='lc'?'The documents matched the letter of credit and the bank has paid.':'Use the shipment file to check the cargo documents.'):'Payment is due 30 days after delivery. An unpaid foreign invoice uses the available exchange rate at reconciliation.'}</p></div>
    <p class="small">The clock runs while you’re away. Skipping moves your game clock forward. Market feeds always use real dates.</p>`
  }
  const r=cargoSteps(d)[d.stage]
@@ -429,6 +565,7 @@ function record(which){
  ${d.paid?row('Invoice settled',money(d.received,true)):''}
  ${d.end?row(d.agent?'Commission':'Net result',signed(d.net),d.net<0?'negative':'mint'):''}
  </div>
+ ${d.quote?`<div class="list">${row('Source',d.quote.sellerName)}${row('End buyer',d.quote.buyerName)}${row('Agreed increase','+'+(d.quote.bid?.agreed||0)+'%')}</div>${district.booking(d)}`:''}
  <h3>Document register</h3>
  <div class="stack">${d.records.map(t=>`<div class="row small"><span class="mint">${icon('check')}</span>${t}</div>`).join('')}</div>
  ${d.stage>=1?btn('download','Download sample invoice'):''}
@@ -465,6 +602,21 @@ function invoice(){
 }
 function playAction(id,value){
  switch(id){
+ case 'quick':enter(value==='bank'?'bank':'office');tab=value;render();break
+ case 'visit':walk(s,value,prefs.motion,enter);break
+ case 'go':enter(value);break
+ case 'move':s.life.home=Number(value);save();render();toast('Rent updated for your next bill.');break
+ case 'draw':{
+   if(!C.transfer(s,Number($('draw').value)))return toast('Enter an amount within your cash balance, to two decimal places.')
+   save();render();toast('Money moved to your personal wallet.');break
+ }
+ case 'loan':{
+   const amount=E.round(C.creditTerms(s).limit*Number(value))
+   show('Loan agreement',`<div class="list">${row('Borrow',money(amount,true))}${row('Interest for 60 days',money(E.round(amount*C.creditTerms(s).apr*60/365),true))}${row('Due',date(E.now(s)+60*E.day))}</div><p>Repay in full between shipments. Interest continues while away or skipping time.</p>${primary('borrow:'+value,'Accept loan')}`)
+   break
+ }
+ case 'borrow':if(C.borrow(s,E.round(C.creditTerms(s).limit*Number(value)))){save();close();render();toast('Working capital received.')}break
+ case 'repay':if(C.repay(s)){save();render();toast('Loan paid in full.')}else render();break
  case 'tab':tab=value;render();break
  case 'step':stepDialog(Number(value));break
  case 'incorrect':{
@@ -487,28 +639,53 @@ function playAction(id,value){
    break
  }
  case 'file':{
-   if(s.docs===1){
-     const input=$('company').value.trim()
-     if(!input)return
-     s.company=input.toLowerCase().endsWith(' '+base().suffix.toLowerCase())?input:input+' '+base().suffix
+   const err=$('filing-error')
+   if($('proof').value!=='match'){
+     err.textContent='Evidence mismatch. Attach the office or record shown on the application.'
+     err.hidden=false
+     $('proof').focus()
+     return
    }
-   const label=steps(s)[s.docs].name
-   s.docs++
-   save();close();render()
-   toast(s.docs===5?'Setup complete! Your trade board is open.':label+' saved')
+   if(!C.apply(s,$('company')?.value||'')){
+     err.textContent='Enter a fictional business name of at least two characters before the legal suffix.'
+     err.hidden=false
+     return
+   }
+   tab=place==='hall'?'place':'work';save();close();render()
+   toast('Submitted for review.')
    break
  }
+ case 'week':{
+   const until=X.cycle(s,0).ends
+   show('Advance game time?',`<p>Jump to ${date(until,true)} to see the next supply and demand cycle. Bills and loan interest continue. Your negotiation history stays until you close a shipment. Market feeds stay on real dates.</p>${primary('nextweek:'+until,'Advance to next week')}`)
+   break
+ }
+ case 'nextweek':
+   if(!s.deal&&s.docs===5){
+     E.advanceTo(s,Number(value))
+     C.payLivingCosts(s)
+     save();close();render()
+   }
+   break
  case 'filter':filter=value;render();break
- case 'offer':offerId=Number(value);size=1;pay=1;service=1;proposal();break
+ case 'offer':options={};offerId=Number(value);size=1;pay=1;service=1;proposal();break
+ case 'buyer':case 'supplier':case 'box':options[id]=Number(value);proposal(true);break
+ case 'bid':if(X.negotiate(s,offerId,options.buyer||0,Number(value))){save();proposal(true)}break
  case 'service':service=Number(value);proposal(true);break
  case 'pay':pay=Number(value);proposal(true);break
  case 'size':size=Math.min(Number(value),E.level(s));proposal(true);break
  case 'sign':
+   if(previewDeal.market.period!==X.cycle(s,offerId).period||previewDeal.fxDate!==feed.fx.date){
+    proposal(true)
+    modal.querySelector('.modal-body').insertAdjacentHTML('beforeend','<p class="gold" role="alert">Quote updated. Review the new total before signing.</p>')
+    modal.scrollTop=modal.scrollHeight
+    break
+   }
    if(E.begin(s,previewDeal)){
-     save();close();render();toDesk()
+     close();enter(destination(s))
    }
    break
- case 'skip':E.skip(s);save();render();break
+ case 'skip':E.skip(s);C.payLivingCosts(s);if(!checkReview()){save();render()}break
  case 'advance':case 'finish':case 'verify':
    if(s.deal.stage===0){
      if(id==='advance')return checkDocument()
@@ -518,24 +695,38 @@ function playAction(id,value){
      if(parse('units')!==d.qty)err.textContent='The quantity must cover every lot. Match the total units to the signed order.'
      else if($('currency').value!==d.foreign)err.textContent='Use the signed invoice currency. The converted local amount is for your own books.'
      else if(parse('total')!==d.inv)err.textContent='Check the invoice amount against the signed order, including cents. Do not add bank fees.'
-     else {close();E.advance(s,feed);save();render();toDesk();break}
+     else {close();E.advance(s,feed);enter(destination(s));break}
      err.hidden=false
      err.scrollIntoView({block:'nearest'})
      return
    }
-   E.advance(s,feed);save();render();toDesk();break
+   E.advance(s,feed);enter(destination(s));break
  case 'record':record(value);break
  case 'csv':csv();break
  case 'download':invoice();break
  }
 }
-function toDesk(){
- const y=el.querySelector('.desk').getBoundingClientRect().top
- if(y<0)window.scrollBy(0,y-16)
+function checkReview(){
+ if(!s.pending)return false
+ const destinationBefore=destination(s)
+ if(!C.approve(s))return false
+ const active=place===destinationBefore&&(tab==='work'||tab==='place'&&place==='hall')
+ save()
+ if(active&&!modal.open)enter(destination(s))
+ else render()
+ toast(s.docs===5?'Approved! Visit the market.':'Record approved · '+s.docs+' of 5')
+ return true
 }
 setInterval(()=>{
  if(!s||document.hidden)return
+ if(C.payLivingCosts(s)){save();if(place==='home'&&!modal.open)render()}
+ if($('payoff')&&s.loan)$('payoff').innerHTML=district.loanSummary(s)
+ if(checkReview())return
  if($('today'))$('today').textContent=date(E.now(s))
+ const board=el.querySelector('[data-period]')
+ if(board&&!modal.open&&Number(board.dataset.period)!==X.cycle(s,0).period)render()
+ if($('review'))$('review').innerHTML=district.review(s)
+ if($('objective'))$('objective').textContent=objective(s)
  if($('countdown')){
    if(E.now(s)>=s.deal.due){render();chime(true)}
    else $('countdown').innerHTML=meter(s.deal)
@@ -544,5 +735,5 @@ setInterval(()=>{
 
 setMotion()
 render()
-refresh().then(()=>{if(s?.deal && tab==='work')render()})
+refresh()
 setInterval(refresh,120000)

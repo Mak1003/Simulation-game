@@ -3,6 +3,12 @@ function sprite(width,height,body,cls='icon') {
   return `<svg class="${cls}" aria-hidden="true" viewBox="0 0 ${width} ${height}" fill="currentColor" shape-rendering="crispEdges">${body}</svg>`
 }
 const paths={
+  map:'M0 3l5-2 6 2 5-2v12l-5 2-6-2-5 2zM2 5v7l2-1V4zM6 4v7l4 1V5zM12 5v7l2-1V4z',
+  home:'M1 7h2V5h2V3h2V1h2v2h2v2h2v2h2v2h-2v6H9v-5H7v5H3V9H1z',
+  hall:'M0 5h3V3h3V1h4v2h3v2h3v2H0zM2 8h2v5H2zM7 8h2v5H7zM12 8h2v5h-2zM0 14h16v2H0z',
+  bank:'M3 1h10v2h2v10h-2v2H3v-2H1V3h2zM7 2v2H5v5h4v1H5v2h2v2h2v-2h2V7H7V6h4V4H9V2z',
+  box:'M1 3h14v11H1zM3 5v7h10V5H9v3H7V5z',
+  stall:'M2 1h12v2h1v2h1v3h-2v7H2V8H0V5h1V3h1zM4 8v5h3V9h4v4h1V8h-2V7H9v1H7V7H6v1z',
   arrow:'M2 7h9V5H9V3h3v2h2v2h2v2h-2v2h-2v2H9v-2h2V9H2z',
   back:'M15 7H5V5h2V3H4v2H2v2H0v2h2v2h2v2h3v-2H5V9h10z',
   down:'M1 5h3v2h3v2h2V7h3V5h3v3h-2v2h-2v2H9v2H7v-2H5v-2H3V8H1z',

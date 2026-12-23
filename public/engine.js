@@ -1,3 +1,7 @@
+import {day, now, round, post} from './clock.js'
+export {speed, day, now, round, skip, setSpeed, advanceTo} from './clock.js'
+import {initCareer} from './career.js'
+import {cycle, tariffEvent, contacts, forwarders, load} from './exchange.js'
 import {countries} from './rules.js'
 
 export const terms = [
@@ -19,18 +23,8 @@ export const products=[
  ['Steel fasteners','Import','Busan, South Korea','Haedo Industrial','7318.15',50000,.34,1640,.065,21,'Threaded machine bolts, 250 cartons. Screen for trade remedies and end-use restrictions.'],
  ['Glass tumblers','Export','Hamburg, Germany','Nordlicht Kitchens','7013.37',8000,2.8,1730,.045,19,'Non-stem drinking glasses, ordinary soda-lime glass, 400 cartons. Check food-contact compliance.']
 ]
-export const speed={real:86400000,training:5000}
-export const day=86400000
-export const round=n=>Math.round(n*100)/100
-export const now=s=>s.clock.start+(Date.now()-s.clock.stamp)*day/speed[s.clock.mode]
-export function setSpeed(s,mode) {
- s.clock={mode,start:now(s),stamp:Date.now()}
-}
-export function skip(s) {
- if(s.deal?.due && s.deal.due>now(s)) s.clock={...s.clock,start:s.deal.due,stamp:Date.now()}
-}
 export function newGame(profile,mode) {
- return {...profile,company:'',docs:0, cash:countries[profile.country].initial,history:[],ledger:[],deal:null,clock:{mode,start:Date.now(),stamp:Date.now()}}
+ return initCareer({...profile,company:'',docs:0, cash:countries[profile.country].initial,history:[],ledger:[],deal:null,clock:{mode,start:Date.now(),stamp:Date.now()}})
 }
 export function level(s){return Math.min(5,1+Math.floor((s.history.length+1)/2))}
 export function newsImpact(feed) {
@@ -45,20 +39,27 @@ export function newsImpact(feed) {
  }
  return {pct:0,story:null,reason:'No recent trigger'}
 }
-export function offer(s,feed,id,size=1,pay=1,service=1){
- const [product,way,port,partner,code,baseQty,unit,shipping,dutyRate,normalDays,spec]=products[id]
+export function offer(s,feed,id,size=1,pay=1,service=1,options={}){
+ const [product,way,port,partner,code,baseQty,unit,shipping,baseDuty,normalDays,spec]=products[id]
  const sailing=shippingOptions[service]
- const days=normalDays+sailing.days
+
  const c=countries[s.country], rate=feed.fx.rates[c.money], importDeal=way==='Import'
  const foreign=c.money==='USD'?'EUR':'USD', cross=rate/feed.fx.rates[foreign]
+ const quote=contacts(s,id,partner,importDeal,options)
+ const market=cycle(s,id),tariff=tariffEvent(feed)
+ const dutyRate=round((baseDuty+tariff.points/100)*100)/100
+ const cargo=load(id,size,quote.box),forwarder=forwarders[service]
+ const days=normalDays+sailing.days+cargo.extraDays
+ if(quote.buyer&&!importDeal)pay=2
  const term=terms[pay], impact=newsImpact(feed)
  const fuel=feed.quotes.find(q=>q.symbol==='BZ=F' && Date.now()/1000-q.time<7*86400)
  const fuelPct=fuel?Math.min(.04,Math.max(-.04,fuel.change*.003)):0
- const freight=round(shipping*rate*size*sailing.factor*(1+impact.pct+fuelPct))
+ const freight=round(shipping*rate*cargo.factor*sailing.factor*(1+impact.pct+fuelPct))
  const qty=baseQty*size
  const homeBase=round(qty*unit*rate)
- const local=round(homeBase*(importDeal?1.50:1))
- const inv=round(homeBase*(importDeal?1:1.36)*(1+term.pct)/cross)
+ const buy=(1+market.supply)*(1-quote.discount),sell=(1+market.demand)*(1+quote.premium)
+ const local=round(homeBase*(importDeal?1.50*sell:buy))
+ const inv=round(homeBase*(importDeal?buy:1.36*sell)*(1+term.pct)/cross)
  const invoice=round(inv*cross)
  const fee=round(invoice*term.fee)
  const duty=importDeal?round(invoice*dutyRate):0
@@ -70,20 +71,21 @@ export function offer(s,feed,id,size=1,pay=1,service=1){
  const cost=round((importDeal?invoice:local)+fee+logistics+duty+tax)
  const gross=importDeal?local:invoice
  const profit=agent?round((invoice-freight)*commission):round(gross-cost)
- const required=agent?0:round(cost-(!importDeal && pay===0 ? invoice:0))
- const risk=pay===2&&!importDeal?10+id*2:0
+ const required=agent?0:Math.max(0,round(cost-(!importDeal && pay===0 ? invoice:0)))
+ const risk=(importDeal?quote.buyer:pay===2)?10+id*2+quote.buyer*8:0
  const from=importDeal?port:s.city+', '+c.label
  const to=importDeal?s.city+', '+c.label:port
- return {id,product,way,port,partner,code,qty,days,spec,sailing,size,importDeal,term,impact,fuelPct,freight,
+ return {id,product,way,port,partner:importDeal?quote.sellerName:quote.buyerName,quote,market,tariff,cargo,forwarder,baseDuty,code,qty,days,spec,sailing,size,importDeal,term,impact,fuelPct,freight,
    from,to,inv,foreign,cross,invoice,local,fee,insurance,duty,dutyRate,tax,logistics,gross,profit,cost,commission,agent,required,risk,
-   fxDate:feed.fx.date,incoterm:importDeal?'FCA · '+partner+' depot, '+port:'CIP · '+port+' container terminal'}
+   fxDate:feed.fx.date,incoterm:importDeal?'FCA · '+quote.sellerName+' depot, '+port:'CIP · '+port+' container terminal'}
 }
 // In import scenarios you buy overseas for a confirmed local order. In export
 // scenarios you source locally. The agent keeps no inventory or client money.
 export function begin(s,d) {
- if(s.deal || s.docs!==5 || s.cash<d.required) return false
+ if(s.deal || s.docs!==5 || d.size>level(s) || s.cash<d.required) return false
  const deal=s.deal={...d,number:s.history.length+1,stage:0,start:now(s),opening:s.cash,records:[],paid:false,received:0}
  deal.records.push(d.agent?'Signed sales mandate':'Signed sales contract','Pro forma invoice')
+ if(d.cargo)deal.records.push(d.forwarder+' · '+d.cargo.description)
  if(!d.agent){
    if(d.term.id==='advance') settleInvoice(s,d.cross)
    if(!d.importDeal) post(s,'Domestic supplier',-d.local)
@@ -92,16 +94,11 @@ export function begin(s,d) {
  }
  return true
 }
-function post(s,what,amount){
- if(!amount)return
- s.cash=round(s.cash+amount)
- s.ledger.unshift({what,amount:round(amount),balance:s.cash,n:s.deal.number,date:now(s)})
-}
 function settleInvoice(s,rate) {
  const d=s.deal
  if(d.paid)return
  d.paid=true
- d.received=round(d.inv*rate*(d.loss?.8:1))
+ d.received=round(d.inv*rate*(d.loss&&!d.importDeal ? .8 : 1))
  d.paidRate=rate
  if(!d.agent) post(s,d.importDeal?'Overseas supplier':'Export proceeds',d.importDeal?-d.received:d.received)
 }
@@ -113,6 +110,7 @@ export function advance(s,feed) {
  switch(d.stage){
   case 0:
    d.records.push('Commercial invoice','Packing list','Product & party screening')
+   if(d.quote?.lead)d.due=now(s)+d.quote.lead*day
    break
   case 1:
    d.records.push(imports?c.inDoc+' · prepared':c.outDoc,'Cargo insurance')
@@ -129,26 +127,33 @@ export function advance(s,feed) {
    break
   case 2:
    d.due=null
+   d.delivered=now(s)
    d.records.push(imports?c.release:'Buyer import clearance','Proof of delivery')
    if(imports&&!d.agent){
      post(s,'Model duty and tax',-round(d.duty+d.tax))
-     post(s,'Local customer payment',d.local)
+     if(!d.quote?.buyer)post(s,'Local customer payment',d.local)
    }
-   if(d.term.id==='credit') {
+   if(d.term.id==='credit'||(imports&&d.quote?.buyer)) {
      d.due=now(s)+30*day
      d.loss=Math.random()*100<d.risk
    }
    break
   case 3:
    if(!d.paid)settleInvoice(s,rate)
+   if(imports&&d.quote?.buyer&&!d.agent)post(s,'Local customer payment',round(d.local*(d.loss ? .8 : 1)))
    if(d.agent)post(s,'Sales commission',round(Math.max(0,d.received-d.freight)*d.commission))
    d.due=null
    d.records.push(d.agent?'Commission invoice paid':'Bank reconciliation')
    d.end=now(s)
-   d.net=round(s.cash-d.opening)
+   // Financing and owner transactions do not belong to shipment profit.
+   d.net=round(s.ledger.reduce((sum,t)=>t.n===d.number?sum+t.amount:sum,0))
+   d.closing=s.cash
+   d.repGain=Math.min(100-s.life.reputation,d.loss?1:4)
+   s.life.reputation=Math.min(100,s.life.reputation+d.repGain)
    break
   case 4:
    s.history.unshift(d)
+   s.bids={}
    s.deal=null
    return
  }
