@@ -114,3 +114,25 @@ body[data-season=spring]{--season:#ffb6ce}
  .booth span{top:-11%;padding-block:2px;gap:0}
  .booth span:has(.out){top:-18%}
 }
+
+/* Pre-contract conversations and supplier checks */
+.pipeline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--ink);border-radius:6px}
+.pipeline span{display:flex;justify-content:center;align-items:center;gap:5px;min-height:42px;line-height:1.25;font:600 14px/1.25 Plex;text-align:center;color:#aec1d6;background:#193252;padding:6px 4px;border-radius:3px}
+.pipeline .here{color:var(--gold);background:#324554;box-shadow:inset 0 0 0 2px #ce9940}
+.pipeline .done{color:var(--mint)}
+.pipeline .icon{width:16px;height:16px;flex:none}
+.prospect .meta{font-size:12px;margin-bottom:5px}
+.prospect>.icon:first-child{width:28px;height:28px;color:var(--gold)}
+.prospect .mint{color:var(--mint)}
+.prospect:hover{border-color:var(--gold)}
+.audit-action{width:100%;margin-top:12px;height:auto;min-height:44px;padding:9px}
+.note .between+.between,.note p+.between{margin-top:10px}
+.note .between>.textbtn{flex-shrink:0}
+.note .between>strong,.note .between>h3{overflow-wrap:anywhere}
+@media(max-width:480px){
+ .pipeline span{font-size:12px;gap:3px;min-height:48px}
+ .pipeline .icon{width:12px;height:12px}
+ .prospect>.icon:first-child{display:none}
+ .prospect .meta{font-size:10px}
+ .note .between>.textbtn{font-size:13px}
+}

@@ -71,7 +71,7 @@ export function marketView({btn,money,num,primary,esc}){
        <p class="small muted">Supplier costs and your reputation affect the reply. Your second request settles the discount for this listing.</p>`:''}
      <p class="small">Offer expires in ${tradeTimer()} · real time</p>
      ${btn('switchvendor:'+other.supplier,(supplier?'Compare ready stock':'Compare slower stock')+' · '+other.sellerName,'textbtn small')}
-     ${canTrade?primary('reviewquote','Choose buyer & shipping',!!bid&&!bid.closed):'<p class="gold">Finish setup and close any open shipment to trade.</p>'}
+     ${canTrade?primary('reviewquote','Find buyers',!!bid&&!bid.closed):'<p class="gold">Finish setup and close any open shipment to trade.</p>'}
      ${btn('browse:'+i,icon('back')+' Other products','textbtn small')}`}
  }
  return {scene,dialog,bargain}

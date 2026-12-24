@@ -1,5 +1,6 @@
 import {day, now, round, post, newClock} from './clock.js'
 export {speed, day, now, round, skip, setSpeed, advanceTo} from './clock.js'
+import {paymentRisk,canSign,signOff,settleContacts} from './partners.js'
 import {onSettlement} from './credit.js'
 import {initCareer} from './career.js'
 import {cycle, tariffEvent, contacts, forwarders, load} from './exchange.js'
@@ -67,7 +68,8 @@ export function offer(s,feed,id,size=1,pay=1,service=1,options={}){
  const gross=importDeal?local:invoice
  const profit=agent?round((invoice-freight)*commission):round(gross-cost)
  const required=agent?0:Math.max(0,round(cost-(!importDeal && pay===0 ? invoice:0)))
- const risk=(importDeal?quote.buyer:pay===2)?10+(id%6)*2+quote.buyer*8:0
+ const exposure=(importDeal?quote.buyer:pay===2)?10+(id%6)*2+quote.buyer*8:0
+ const risk=paymentRisk(s,quote.buyerName,exposure)
  const from=importDeal?port:s.city+', '+c.label
  const to=importDeal?s.city+', '+c.label:port
  return {id,product,way,port,partner:importDeal?quote.sellerName:quote.buyerName,quote,market,tariff,cargo,forwarder,baseDuty,code,qty,days,spec,sailing,size,importDeal,term,impact,fuelPct,freight,
@@ -79,10 +81,11 @@ export function offer(s,feed,id,size=1,pay=1,service=1,options={}){
 export function begin(s,d) {
  const item=d&&listings()[d.id]
  if(!available(s,item)||item.key!==d.market?.key)return false
- if(s.deal || s.docs!==5 || d.size>level(s) || s.cash<d.required) return false
+ if(s.deal || s.docs!==5 || d.size>level(s) || s.cash<d.required || !canSign(s,d)) return false
  delete s.financeQuote
  const deal=s.deal={...d,number:s.history.length+1,stage:0,start:now(s),opening:s.cash,records:[],paid:false,received:0}
  deal.records.push(d.agent?'Signed sales mandate':'Signed sales contract','Pro forma invoice')
+ signOff(s,deal)
  if(d.quote?.discountBid)deal.records.push('Supplier discount agreed · '+d.quote.discountBid+'%')
  if(d.cargo)deal.records.push(d.forwarder+' · '+d.cargo.description)
  if(!d.agent){
@@ -146,6 +149,7 @@ export function advance(s,feed) {
    d.end=now(s)
    // Financing and owner transactions do not belong to shipment profit.
    d.net=round(s.ledger.reduce((sum,t)=>t.n===d.number?sum+t.amount:sum,0))
+   settleContacts(s,d)
    onSettlement(s,d)
    d.closing=s.cash
    d.repGain=Math.min(100-s.life.reputation,d.loss?1:4)

@@ -1,3 +1,5 @@
+import * as P from './partners.js'
+import {prospectUI} from './prospect-ui.js'
 import {bankUI} from './bank.js'
 import {dayLength} from './clock.js'
 import * as B from './credit.js'
@@ -52,6 +54,7 @@ function frame(t,cls=''){
 }
 const district=districtUI({btn,row,primary,esc,money,date,num})
 const lenders=bankUI({btn,primary,esc,date,money,num,row})
+const prospects=prospectUI({btn,primary,esc,num,money,date,row})
 const vendors=marketView({btn,money,num,primary,esc})
 let review,marketId=0,marketSupplier=0,viewedStall,clockTarget,returnToQuote=false
 let audio
@@ -232,7 +235,7 @@ function guide(){
  <p>Grow a trading business using virtual money. Your port, customers and contracts are fictional. Use an invented name. Nothing here files a real form or moves money.</p>
  <h3>Explore the city</h3><p>Tap a building or select it with the arrow keys and press Enter. The gold sign marks your next stop. Use City or Escape to get back to the map. Home shows rent and personal savings. Visit the bank for financing or a transfer to your wallet.</p>
  <div class="note"><h3>1. Set up your business</h3><p>Choose a country, home port and character. Traders own goods. Sales agents introduce customers and earn a fee. Complete five applications. Check the evidence and wait for review or skip to the decision.</p></div>
- <div class="note"><h3>2. Visit the market</h3><p>Walk to an export stall for local goods or an import stall for goods from overseas. Pick a product and compare ready stock with a slower supplier. Ask for a discount, accept a counteroffer or try one last price. Choose a buyer and negotiate your selling price separately. Compare freight, payment dates and profit before you sign.</p></div>
+ <div class="note"><h3>2. Visit the market</h3><p>Walk to an export stall for local goods or an import stall for goods from overseas. Pick a product and compare ready stock with a slower supplier. Ask for a discount, accept a counteroffer or try one last price. Find buyers through the B2B directory or trade fair. Send an introduction, review payment references and check the supplier’s registration, beneficiary and sample. Switch suppliers if a check fails. Send your final quotation for acceptance before signing. The Office saves business contacts.</p></div>
  <div class="note"><h3>3. Move the goods</h3><p>Verify documents at the warehouse, dispatch and clear goods at the port, then settle at the bank. Close each file to unlock larger orders and better commission rates.</p></div>
  <h3>Business loans</h3><p>At the Bank, explain what you need and select a supporting quote for supplier or freight costs. Check the credit decision before accepting. Pay manually within 60 days. Missed payments lower your simulated score and reputation. Long delays can lead to fees, collections and a freeze on new loans. Only your game history is used.</p>
  <h3>Time and progress</h3><p>Tap the local time to wait for dawn, noon, dusk, night or the next season. Real time follows your device clock. In Practice, a day lasts ${dayLength('training')}. Both clocks keep running while you’re away. Waiting advances bills and loan interest. Personal savings start at 5% of company capital in a separate wallet. Your career saves in this browser.</p>
@@ -345,7 +348,7 @@ function desk(){
  else if(place==='port')body=(s.deal||goal==='port'?next():'')+district.port(s)
  else if(place==='market')body=!feed?'<p data-loading>Loading market data…</p>':(ready&&!s.deal?'':next())+orders()
  else if(place==='hall')body=ready?'<h2>City Hall</h2><p>All five documents are on file.</p>'+files():setup()
- else body=next()+files()
+ else body=next()+prospects.book(s)+files()
  return frame(back+stats+nav+'<div class="stack">'+body+`<div class="between footnote small muted">${btn('almanac',icon('clock')+'<span class="local-time"></span>','textbtn')}<span id="today">${date(E.now(s))}</span></div></div>`,'desk')
 }
 function setup(){
@@ -410,7 +413,7 @@ function download(filename,body,type='text/plain'){
  setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
 function files(){
- return `<h2>Business files</h2><div class="note"><h3>${esc(s.name)}</h3><p class="small">${esc(s.city)} · ${base().label} · ${s.role==='trader'?'Trading company':'Sales agency'}</p></div>
+ return `<div class="between"><h2>Business files</h2>${btn('network',icon('book')+' Contacts','textbtn small')}</div><div class="note"><h3>${esc(s.name)}</h3><p class="small">${esc(s.city)} · ${base().label} · ${s.role==='trader'?'Trading company':'Sales agency'}</p></div>
  ${s.docs?steps(s).slice(0,s.docs).map((r,i)=>btn('step:'+i,icon('document')+'<span class="grow">'+r.name+'</span>'+icon('chevron'),'tile complete')).join(''):'<p>Your documents appear here as you complete setup.</p>'}
  <h3>Shipment archive</h3>
  ${s.deal?btn('record:active','Current · '+s.deal.product+icon('chevron'),'tile current'):''}
@@ -427,25 +430,27 @@ function tariffBox(event){
 function price(overrides={}){
  return E.offer(s,feed,offerId,size,pay,service,{...options,...overrides})
 }
+function discover(){
+ modalPage='discover'
+ show('Find buyers',prospects.discover(s,[price({buyer:0}),price({buyer:1})]))
+}
+function enquiry(){
+ modalPage='enquiry'
+ show('Buyer enquiry',prospects.enquiry(s,price()))
+}
+function vet(keep=false){
+ const position=keep?modal.scrollTop:0
+ const d=price()
+ if(!P.evidence(s,d).lead.reference)return discover()
+ modalPage='verifySupplier'
+ show('Supplier checks',prospects.verification(s,d,price({supplier:1-d.quote.supplier})))
+ modal.scrollTop=position
+}
 function sourcing(d){
  const q=d.quote
- function buttons(key){
-  return `<div class="quotes">${[0,1].map(i=>{
-   const t=price({[key]:i})
-   const seller=key==='supplier'
-   const who=seller?t.quote.sellerName:t.quote.buyerName
-   const amount=seller?(t.importDeal?t.invoice:t.local):t.gross
-   const info=seller?(i?'4% off · 5 days to prepare':'Stock ready')+(t.quote.discountBid?' · '+t.quote.discountBid+'% negotiated':''):(i?'3.5% premium · Net 30 only':'Standard customer')
-   return btn(key+':'+i,`<b>${who}</b><span class="small">${info}</span><span class="mono">${money(amount,true)}</span>`,
-    'choice '+(q[key]===i?'active':''),`aria-pressed="${q[key]===i}"`)
-  }).join('')}</div>`
- }
  const bid=q.bid
- return `<div class="between"><h3>Source the goods</h3><span class="small muted">Supply ${change(d.market.supply)}</span></div>
- ${buttons('supplier')}
+ return `${prospects.summary(s,d)}
  ${btn('backvendor','Talk to the supplier','textbtn small')}
- <div class="between"><h3>Choose a buyer</h3><span class="small muted">Demand ${change(d.market.demand)}</span></div>
- ${buttons('buyer')}
  <div class="note"><h3>Negotiate with ${q.buyerName}</h3>
  ${bid?`<p class="small" role="status">${bid.agreed===bid.ask?'Buyer accepted your price.':bid.agreed?'Buyer made a counteroffer.':'Buyer declined the increase.'} You asked for +${bid.ask}%. The quote now includes +${bid.agreed}%.</p>`:
  `<p class="small">Ask for a higher sale price once per buyer and product this round. Demand and reputation affect your leverage. A high ask can lead to a lower counteroffer.</p>
@@ -503,12 +508,13 @@ function termInfo(d){
 }
 function proposal(keep=false){
  const st=keep?modal.scrollTop:0
- modalPage='proposal'
  const d=previewDeal=price()
+ if(!P.evidence(s,d).ready)return vet()
+ modalPage='proposal'
  const level=E.level(s)
  show(d.product,`
+  ${prospects.progress(d,2)}
   <div class="row">${statusBadge(d.way,d.way.toLowerCase())}<strong>${d.partner}</strong></div>
-  <p class="small">Sign within ${tradeTimer()} · real time</p>
   <div class="note"><h3>${d.from} → ${d.to}</h3><p>${num(d.qty,0)} units · ${d.days} days in transit</p><p class="small">${d.incoterm} · Incoterms® 2020</p></div>
   <div class="between"><strong>Order size</strong><span class="muted small">Level ${level} · up to ${level}×</span></div>
   <nav class="switcher">${Array.from({length:5},(_,i)=>btn('size:'+(i+1),(i+1)+'×','tab '+(size===i+1?'active':''),i>=level?'disabled':'')).join('')}</nav>
@@ -527,7 +533,7 @@ function proposal(keep=false){
   <details><summary>What set the freight quote?</summary>${newsBox(d.impact,true)}<p>Brent daily move × 0.3 adds ${num(d.fuelPct*100)}% to base freight, capped at ±4%. All effects are simulated.</p></details>
   ${d.required>s.cash?'<p class="negative">Insufficient working capital. Try a smaller lot or visit the bank to borrow.</p>':''}
   ${!d.agent&&!s.loan&&s.docs===5?btn('financequote',icon('bank')+' Take this quote to the bank'):''}
-  ${s.docs<5?'<p class="gold">Complete business setup to negotiate or sign.</p>':primary('sign',d.agent?'Accept mandate':'Sign contract',d.required>s.cash)}`,true)
+  ${prospects.quotation(s,d)}`,true)
  modal.querySelector('.modal-top').insertAdjacentHTML('beforeend',`<div class="forecast">${d.agent?'Fee':'Profit'} <b class="${d.profit<0?'negative':'mint'}">${signed(d.profit)}</b></div>`)
  modal.scrollTop=st
 }
@@ -667,13 +673,14 @@ function refreshTrades(){
  if(!s||!syncMarket(s))return
  save()
  el.querySelector('[data-act="resumequote"]')?.remove()
- if((place==='market'&&tab==='catalog')||(place==='warehouse'&&tab==='place'))render()
+ if((place==='market'&&tab==='catalog')||(['warehouse','office'].includes(place)&&tab==='place'))render()
  if(!modal.open){
    if(place==='market')toast('New import and export orders are available.')
    return
  }
  if(modalPage==='stall')openStall(viewedStall)
- if(['vendor','proposal'].includes(modalPage)||modalPage==='credit'&&review?.support?.listingKey)expireQuote()
+ if(modalPage==='network')show('Contact book',prospects.book(s))
+ if(['vendor','discover','enquiry','verifySupplier','proposal'].includes(modalPage)||modalPage==='credit'&&review?.support?.listingKey)expireQuote()
  if(modalPage==='loan'){
    const purpose=$('purpose').value,amount=Number($('amount').value)
    const key=$('support').value
@@ -728,8 +735,48 @@ function playAction(id,value){
    break
  case 'reviewquote':
    if(!returnToQuote){options={};size=1;pay=1;service=1}
-   options.supplier=marketSupplier;offerId=marketId;proposal()
+   options.supplier=marketSupplier;offerId=marketId
+   if(returnToQuote)proposal()
+   else discover()
    break
+ case 'reconnect':{
+   if(!feed||s.docs!==5||s.deal)return
+   const [kind,slot,choice]=value.split('-')
+   close();enter('market')
+   marketId=offerId=Number(slot);size=pay=service=1;returnToQuote=false
+   marketSupplier=kind==='supplier'?Number(choice):0
+   options={supplier:marketSupplier,buyer:kind==='buyer'?Number(choice):0}
+   if(kind==='buyer')enquiry()
+   else openVendor()
+   break
+ }
+ case 'network':
+   modalPage='network';show('Contact book',prospects.book(s));break
+ case 'discover':discover();break
+ case 'prospect':
+   options.buyer=Number(value)
+   if(!P.evidence(s,price()).found){P.action(s,price(),'find');save()}
+   enquiry()
+   break
+ case 'research':{
+   const d=value==='quote'?previewDeal:price()
+   if(!P.action(s,d,value))break
+   save()
+   if(value==='quote'){
+     proposal(true)
+     modal.scrollTop=modal.scrollHeight
+   }else if(P.checks.includes(value)){
+     vet(true)
+     modal.querySelector('.audit-action, [data-act=termsheet], [data-act=altsource]')?.scrollIntoView({block:'nearest'})
+   }else enquiry()
+   break
+ }
+ case 'vet':vet();break
+ case 'altsource':
+   options.supplier=1-(options.supplier||0)
+   vet()
+   break
+ case 'termsheet':proposal();break
  case 'move':s.life.home=Number(value);save();render();toast('Rent updated for your next bill.');break
  case 'draw':{
    if(!C.transfer(s,Number($('draw').value)))return toast('Enter an amount up to '+money(B.drawable(s),true)+' with at most two decimal places.')
@@ -844,7 +891,7 @@ function playAction(id,value){
    break
  }
  case 'filter':filter=value;render();break
- case 'buyer':case 'supplier':case 'box':options[id]=Number(value);proposal(true);break
+ case 'box':options.box=Number(value);proposal(true);break
  case 'bid':if(X.negotiate(s,offerId,options.buyer||0,Number(value))){save();proposal(true)}break
  case 'service':service=Number(value);proposal(true);break
  case 'pay':pay=Number(value);proposal(true);break
@@ -857,6 +904,7 @@ function playAction(id,value){
     modal.scrollTop=modal.scrollHeight
     break
    }
+   if(!P.canSign(s,previewDeal)){proposal(true);break}
    if(E.begin(s,previewDeal)){
      close();enter(destination(s))
    }

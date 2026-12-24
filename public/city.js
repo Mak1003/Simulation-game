@@ -11,7 +11,7 @@ export const tours={
  hall:'Start here. Check founder records, register a company and confirm the local business identifier.',
  bank:'Open a business account, compare loan costs and reconcile payments from buyers.',
  market:'Meet suppliers and buyers. Negotiate sale prices, compare quotes and sign a trading contract or agency mandate.',
- office:'Review business documents, check past shipments and close completed trades.',
+ office:'Review your contacts and their payment records, check business files and close completed trades.',
  warehouse:'Check carton quantities against the invoice and choose how to consolidate goods for shipping.',
  port:'Compare forwarders, dispatch cargo, track the voyage and clear customs.'
 }

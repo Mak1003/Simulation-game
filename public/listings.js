@@ -139,6 +139,7 @@ export function syncMarket(s){
  s.marketPeriod=period
  s.bids={}
  s.haggles={}
+ s.research={}
  delete s.financeQuote
  return true
 }

@@ -1,3 +1,4 @@
+import {initContacts} from './partners.js'
 import {syncMarket} from './listings.js'
 import {profile, syncCredit, drawable} from './credit.js'
 export {creditTerms, borrow, payoff, repay, syncCredit} from './credit.js'
@@ -15,6 +16,7 @@ export function household(s,home=s.life.home){
 export function initCareer(s){
  restoreClock(s)
  syncMarket(s)
+ initContacts(s)
  profile(s)
  if(s.life){syncCredit(s);return s}
  const wallet=round(countries[s.country].initial*.05)
