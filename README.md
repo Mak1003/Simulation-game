@@ -6,6 +6,28 @@
 
 Tilt Otter is a single-player browser simulation of founding a trading company or sales agency and completing a sea shipment. It uses fictional accounts and companies. No money changes hands, no registrations are sent and no orders reach real suppliers.
 
+## [Play the free browser beta](https://tilt-otter.tinypath256.chatgpt.site)
+
+Start with **Continue**, name a fictional character and choose Trader or Sales agent. The otter shows the route to your first shipment. Open **How to play** to revisit the route, review the rules or report a problem.
+
+The public beta uses the same career and shipment engine as the local game. It runs entirely in the browser without an always-on server, billing account, tracking SDK or third-party login. One browser profile holds one career per site address. To move progress between browsers or before changing addresses, use **Settings → Download save** and **Settings → Restore save**. Keep this JSON file private. The restore screen previews the career and asks before replacing progress. Backups include the original timestamps, so rent, interest and the trade windows still advance. No competitive score or real value is associated with a save.
+
+### Deploy the static release
+
+Run with Node 22.18+ from the repository root, with no installation step.
+
+```sh
+node build.mjs
+node test-beta.mjs
+node test.mjs
+```
+
+Publish the contents of **dist/** at a static web root. On Cloudflare Pages, use the build command `node build.mjs`, the output directory `dist`, and no framework preset. For an existing build, deploy the contents of the ZIP with `index.html` at the top level. Use a clean output directory. The source directory `public/` is for local Python mode and includes the research snapshot. Keep it out of the public release.
+
+The release uses [Frankfurter v2](https://frankfurter.dev/) blended USD rates for all six countries and EUR settlement. A browser checks at startup and after six hours when visible, with a dated built-in reference table and last successful cache for outages. Requests omit credentials and carry no player fields. The provider still receives normal network metadata. The six port indices, fuel and news are **simulated**. They change with the UTC trade window. The marine fuel index affects freight, a shipping disruption adds 10% or easing reduces it by 6%, and a tariff change moves model duty by +2 or −1 percentage points. Existing signed terms remain in force. The beta does not serve third-party headline or stock index data. No ad network is connected.
+
+The browser clock and storage are controlled by the player. This is a single-player learning game. A future shared economy will need server-side validation.
+
 ## Run locally
 
 With Python 3.10 or newer, open a terminal in this folder and run
@@ -70,7 +92,7 @@ The simulated bank uses only the character's records. India shows a CIBIL-style 
 
 Penalties accumulate once per stage, even across time jumps and offline periods. Repaying on time after at least seven days adds 15 points. Once debt is cleared, a profitable shipment with full collection adds four points while the score is below 750. A new loan requires at least 600 points and an expired freeze.
 
-## What comes from public feeds
+## Optional market feeds in local Python mode
 
 The Python server requests Yahoo Finance chart data for 29 indices and Brent futures, Frankfurter daily USD-based rates, and RSS headlines from gCaptain, The Loadstar, FreightWaves, BBC Business and Supply Chain Dive. It checks about every ten minutes while running. The client polls this server every two minutes. Quotes can lag or reflect a prior close. The market window shows source times, article links and the FX date. Feeds may be unavailable in some regions. Individual failed requests retain their most recent data, starting from the included dated snapshot. Use `python3 server.py --snapshot` to update that file manually.
 

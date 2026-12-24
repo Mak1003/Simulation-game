@@ -64,7 +64,7 @@ export function districtUI({btn,row,primary,esc,money,date,num}){
  }
  function pending(s){
   const a=s.pending
-  return `<div class="meter"><h3>${a.title}</h3><p class="small">Application submitted · ${date(a.submitted,true)}</p>
+  return `<div class="meter"><h3>${esc(a.title)}</h3><p class="small">Application submitted · ${date(a.submitted,true)}</p>
     <div id="review">${review(s)}</div>${btn('skip','Skip to decision')}</div>
     <p class="small muted">Review times are simulated. You can explore the city while you wait.</p>`
  }

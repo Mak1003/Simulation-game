@@ -1,3 +1,7 @@
+import {betaUI} from './beta-ui.js'
+import {bundledFx,latestFx,requestFx,scenario} from './beta-market.js'
+import {periodAt} from './listings.js'
+const beta=document.documentElement.dataset.market==='beta'
 import * as P from './partners.js'
 import {prospectUI} from './prospect-ui.js'
 import {bankUI} from './bank.js'
@@ -30,7 +34,11 @@ function toast(msg){
  notice=setTimeout(()=>$('toast').className='',3600)
 }
 function write(key,data){
- try{localStorage.setItem(savePrefix+key,JSON.stringify(data))}catch{toast('Storage unavailable. Progress will only last in this tab.')}
+ try{localStorage.setItem(savePrefix+key,JSON.stringify(data));return true}
+ catch{
+   if(key==='career1')toast('Progress is in this tab only. Download a backup in Settings.')
+   return false
+ }
 }
 let prefs=read('settings',{sound:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,mode:'real'})
 let s=read('career1',null), draft={country:'US',city:countries.US.cities[0],sex:'Male',name:'',role:'trader'}
@@ -43,7 +51,7 @@ const money=(x,exact=false,currency=base().money)=>x.toLocaleString(currency===b
 const signed=x=>(x>0?'+':'')+money(x,true)
 const save=()=>write('career1',s)
 if(s){C.initCareer(s);prefs.mode=s.clock.mode;C.payLivingCosts(s);C.approve(s);save()}
-const external=(url,name)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(name)}<svg class="external" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6 1h9v9h-2V5L4 14l-2-2 9-9H6z"/></svg></a>`
+const external=(url,name)=>!/^https:\/\//i.test(url)?esc(name):`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(name)}<svg class="external" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6 1h9v9h-2V5L4 14l-2-2 9-9H6z"/></svg></a>`
 const btn=(action,caption,cls='secondary',attrs='')=>`<button class="${cls}" data-act="${action}" ${attrs}>${caption}</button>`
 const arrow=icon('arrow')
 const primary=(id,text,disabled=false)=>btn(id,text+' '+arrow,'primary',disabled?'disabled':'')
@@ -57,6 +65,26 @@ const lenders=bankUI({btn,primary,esc,date,money,num,row})
 const prospects=prospectUI({btn,primary,esc,num,money,date,row})
 const vendors=marketView({btn,money,num,primary,esc})
 let review,marketId=0,marketSupplier=0,viewedStall,clockTarget,returnToQuote=false
+const tools=betaUI({btn,show,esc,external,download,player:()=>s,install:installCareer})
+function installCareer(next){
+ C.payLivingCosts(next)
+ C.approve(next)
+ if(!write('career1',next))return false
+ s=next
+ prefs.mode=s.clock.mode
+ place='city'
+ tab='work'
+ filter='All'
+ options={}
+ previewDeal=review=null
+ returnToQuote=false
+ close()
+ render()
+ setMotion()
+ window.scrollTo(0,0)
+ toast('Career restored.')
+ return true
+}
 let audio
 function chime(done=false){
  if(!prefs.sound)return
@@ -122,7 +150,7 @@ function intro(){
    <div class="between capital"><span class="row">${cash}Starting capital ${btn('capital',icon('info'),'info','aria-label="About starting capital"')}</span><strong>${money(c.initial)}</strong></div>`
  }else if(page===2){
   main=`<h1>Create your character</h1><div class="choices">${['Male','Female'].map(key=>btn('sex:'+key,person(key==='Female')+key,'choice '+(draft.sex===key?'active':''),`aria-pressed="${draft.sex===key}"`)).join('')}</div>
-   <label class="field"><span>Character name</span><input class="entry" id="name" autocomplete="off" placeholder="Enter a name" maxlength="26" value="${esc(draft.name)}"></label>`
+   <label class="field"><span>Character name</span><input class="entry" id="name" autocomplete="off" placeholder="Use a fictional name" maxlength="26" value="${esc(draft.name)}"></label>`
  }else{
   main=`<h1>Choose your career</h1>
   <div class="stack">${[['trader','Trader',ship,'Buy and sell goods, finance shipments and keep the profit.'],['agent','Sales agent',cash,'Connect buyers with sellers and earn commission on completed deals.']].map(([k,name,pic,t])=>btn('role:'+k,pic+`<div class="grow"><strong>${name}</strong><p>${t}</p></div>`+(draft.role===k?icon('check'):''),'choice role '+(draft.role===k?'active':''),`aria-pressed="${draft.role===k}"`)).join('')}</div>
@@ -187,8 +215,8 @@ modal.addEventListener('click',e=>{
 function ticker(){
  if(!feed)return
  const quotes=feed.quotes.map(q=>`<div class="quote"><b>${esc(q.name)}</b><span>${num(q.value)}</span>${delta(q.change)}</div>`).join('')
- $('tape').innerHTML=btn('markets',icon('market')+'<span>Markets</span>','tapeBtn','aria-label="Markets"')+
- btn('markets',quotes?`<div class="strip" style="--duration:${feed.quotes.length*8}s">${quotes+quotes}</div>`:'View market data','ticker','aria-label="Open delayed market quotes"')+
+ $('tape').innerHTML=btn('markets',icon('market')+(beta?'<span>Sim markets</span><small class="sim-tag">SIM</small>':'<span>Markets</span>'),'tapeBtn',beta?'aria-label="Simulated markets"':'aria-label="Markets"')+
+ btn('markets',quotes?`<div class="strip" style="--duration:${feed.quotes.length*8}s">${quotes+quotes}</div>`:'View market data','ticker',beta?'aria-label="Open simulated port indices"':'aria-label="Open delayed market quotes"')+
  btn('news',icon('news')+'<span>News</span>'+(read('seen',0)<(feed.news[0]?.time||0)?'<i class="dot"></i>':''),'tapeBtn','aria-label="News"')
 }
 const delta=p=>`<span class="delta ${p<0?'negative':'positive'}">${num(Math.abs(p))}%</span>`
@@ -206,11 +234,45 @@ function markets(which){
  const tabs=['markets','rates','news'].map((k,i)=>btn(k,['Indices','Exchange rates','News'][i],'tab '+(which===k?'active':''))).join('')
  let content=''
  if(news)content=newsBox(E.newsImpact(feed),true)+tariffBox(X.tariffEvent(feed))+feed.news.map(n=>`<article class="article"><div class="muted small">${esc(n.source)} · ${date(n.time*1000,true)}</div>${external(n.link,n.title)}</article>`).join('')||'No stories available.'
- else if(fx)content=`<p class="small">Units per US dollar at the ${external('https://frankfurter.dev/','Frankfurter')} daily reference rate on ${esc(feed.fx.date)}. Actual bank spreads are excluded.</p><div class="list">${Object.entries(feed.fx.rates).map(([k,v])=>row(k,num(v,5))).join('')}</div>`
+ else if(fx)content=`<p class="small">Units per US dollar using ${external('https://frankfurter.dev/','Frankfurter')} daily rates from ${esc(feed.fx.date)}. Actual bank spreads are excluded.</p><div class="list">${Object.entries(feed.fx.rates).map(([k,v])=>row(k,num(v,5))).join('')}</div>`
+ else if(beta)content=`<p class="small">Fictional port indices show change since the last 12-hour trade window. Marine fuel affects freight prices. The other indices illustrate trading conditions.</p>
+   <div class="list">${feed.quotes.map(q=>`<div class="quote-row"><strong>${esc(q.name)}</strong><span class="mono">${num(q.value)}</span>${delta(q.change)}</div>`).join('')}</div>`
  else content=`<p class="small">Delayed quotes from Yahoo Finance. Each row shows its provider time and change from the previous close. ${feed.quotes.length-1} indices and Brent oil are tracked.</p><div class="list">${feed.quotes.map(q=>`<div class="quote-row"><div>${external('https://finance.yahoo.com/quote/'+encodeURIComponent(q.symbol)+'/',q.name)}<div class="small muted">${date(q.time*1000,true)}</div></div><span class="mono">${num(q.value)}</span>${delta(q.change)}</div>`).join('')}</div>`
+ if(beta){
+   const status=fx?(feed.fx===bundledFx?'Built-in reference rates':disconnected?'Last saved rates':'Daily reference rates')+' · '+esc(feed.fx.date):
+     'Simulation · '+date(feed.updated*1000,true)
+   show('Market watch',`<nav class="tabs">${tabs}</nav><div class="meta gold">${status}</div>`+content,true)
+   return
+ }
  show('Market watch',`<nav class="tabs">${tabs}</nav><div class="small muted">${disconnected||!feed.feeds?.[news?'news':fx?'fx':'quotes']||Date.now()-feed.updated*1000>3600000?'Saved snapshot':'Feeds checked'} · ${date(feed.updated*1000,true)} · May be delayed</div>`+content,true)
 }
+function rotateScenario(){
+ if(!beta||feed?.period===periodAt())return
+ feed=scenario(feed?.fx??latestFx(read('fx',null)))
+ ticker()
+ if(modal.open&&['markets','news'].includes(modalPage))markets(modalPage)
+}
+let checkingFx=false
+async function refreshRates(){
+ rotateScenario()
+ if(document.hidden||checkingFx)return
+ const last=read('fxChecked',0)
+ if(last<=Date.now()&&Date.now()-last<6*3600000&&feed.fx!==bundledFx)return
+ checkingFx=true
+ try{
+   const fx=await requestFx()
+   if(fx.date<feed.fx.date)throw Error('Older rates')
+   feed.fx=fx
+   disconnected=false
+   write('fx',fx)
+   write('fxChecked',Date.now())
+   if(modal.open&&modalPage==='rates')markets('rates')
+   if(s&&!modal.open&&tab==='catalog')render()
+ }catch{disconnected=true}
+ finally{checkingFx=false}
+}
 async function refresh(){
+ if(beta)return refreshRates()
  try{
    let res=await fetch('/api/market',{cache:'no-store'})
    if(!res.ok)throw Error()
@@ -232,7 +294,9 @@ function guide(){
  modalPage='guide'
  show('How to play',`
  <div class="guide-intro"><img src="otter.svg" alt="Tilt Otter tips teal sunglasses and carries a tiny orange shipping container"><div><h3>Tilt Otter</h3><div class="small">An International Trade Simulator</div><p>Learn the trade. Build your empire.</p></div></div>
+ ${s?btn('briefing','Your first shipment'):''}
  <p>Grow a trading business using virtual money. Your port, customers and contracts are fictional. Use an invented name. Nothing here files a real form or moves money.</p>
+ <div class="links">${btn('backups','Career backup','textbtn')}${btn('about','Privacy, terms & feedback','textbtn')}</div>
  <h3>Explore the city</h3><p>Tap a building or select it with the arrow keys and press Enter. The gold sign marks your next stop. Use City or Escape to get back to the map. Home shows rent and personal savings. Visit the bank for financing or a transfer to your wallet.</p>
  <div class="note"><h3>1. Set up your business</h3><p>Choose a country, home port and character. Traders own goods. Sales agents introduce customers and earn a fee. Complete five applications. Check the evidence and wait for review or skip to the decision.</p></div>
  <div class="note"><h3>2. Visit the market</h3><p>Walk to an export stall for local goods or an import stall for goods from overseas. Pick a product and compare ready stock with a slower supplier. Ask for a discount, accept a counteroffer or try one last price. Find buyers through the B2B directory or trade fair. Send an introduction, review payment references and check the supplier’s registration, beneficiary and sample. Switch suppliers if a check fails. Send your final quotation for acceptance before signing. The Office saves business contacts.</p></div>
@@ -240,7 +304,7 @@ function guide(){
  <h3>Business loans</h3><p>At the Bank, explain what you need and select a supporting quote for supplier or freight costs. Check the credit decision before accepting. Pay manually within 60 days. Missed payments lower your simulated score and reputation. Long delays can lead to fees, collections and a freeze on new loans. Only your game history is used.</p>
  <h3>Time and progress</h3><p>Tap the local time to wait for dawn, noon, dusk, night or the next season. Real time follows your device clock. In Practice, a day lasts ${dayLength('training')}. Both clocks keep running while you’re away. Waiting advances bills and loan interest. Personal savings start at 5% of company capital in a separate wallet. Your career saves in this browser.</p>
  <h3>New trades every 12 hours</h3><p>New orders arrive at midnight and noon UTC, even in Practice. Skipping game time won’t refresh the board. You can sign each offer once. Unsigned quotes and negotiations expire at refresh. Signed orders keep their terms.</p>
- <h3>Real data and game estimates</h3><p>Exchange rates affect settlement. Shipping headlines and Brent price moves affect new freight quotes. Market data can be delayed or cached. Prices, transit days, duty rates, losses and tax estimates are illustrative. Recent tariff headlines may shift modeled import duty. These effects are fictional.</p>
+ <h3>Real data and game estimates</h3><p>Exchange rates affect settlement. ${beta?'News, port indices and fuel moves are simulated. Frankfurter exchange rates are real daily references. The game uses the last available rates if offline.':'Shipping headlines and Brent price moves affect new freight quotes.'} Market data can be delayed or cached. Prices, transit days, duty rates, losses and tax estimates are illustrative. Recent tariff headlines may shift modeled import duty. These effects are fictional.</p>
  <p class="small muted">This scenario assumes ordinary commercial goods, registered businesses and a broker. Product, origin, tax, sanctions and licensing checks vary. Use the official links to verify actual requirements.</p>
  <div class="links">${external(sources.docs,'Trade documents')}${external(sources.terms,'Incoterms® rules')}${external(sources.pay,'Payment methods')}</div>`,true)
 }
@@ -251,13 +315,24 @@ function settings(){
  <strong>Game clock</strong>
  <div class="tabs">${['real','training'].map(mode=>btn('mode:'+mode,mode==='real'?'Real time':'Practice','tab '+(mode===prefs.mode?'active':''),`aria-pressed="${mode===prefs.mode}"`)).join('')}</div>
  <p class="small muted">One game day takes ${dayLength(prefs.mode)}. ${prefs.mode==='training'?'One real minute equals one game hour. Switch to Real time before a long break.':'The clock moves at normal speed.'} Rent and interest continue while you’re away.</p>
- ${s?`${btn('almanac',icon('clock')+' City clock & seasons')}<p class="small">Your single career is saved automatically in this browser.</p>${btn('reset','Start a new career','secondary negative')}`:''}`)
+ ${s?btn('almanac',icon('clock')+' City clock & seasons'):''}
+ <div class="note"><h3>Career backup</h3><p class="small">Progress stays in this browser. Take a copy with you to play on another device.</p>
+ <div class="backup-actions">${s?btn('exportcareer','Download save'):''}${btn('backups','Restore save')}</div></div>
+ ${btn('about','Privacy, terms & feedback','textbtn')}
+ ${s?btn('reset','Start a new career','secondary negative'):''}`)
 }
 function commonAction(id,value){
  switch(id){
  case 'sound':prefs.sound=!prefs.sound;write('settings',prefs);hud();if(modalPage==='settings')settings();else $('hud').querySelector('[data-act=sound]').focus({preventScroll:true});break
  case 'motion':prefs.motion=!prefs.motion;setMotion();write('settings',prefs);settings();break
  case 'settings':settings();break
+ case 'backups':modalPage='backups';tools.backups();break
+ case 'exportcareer':if(s)tools.saveFile();break
+ case 'pickcareer':$('career-file').click();break
+ case 'restorecareer':tools.restore();break
+ case 'briefing':modalPage='briefing';tools.briefing();break
+ case 'tutorialgo':close();enter(destination(s));break
+ case 'about':modalPage='about';tools.info();break
  case 'mode':
    if(value===prefs.mode)break
    prefs.mode=value??(prefs.mode==='real'?'training':'real')
@@ -280,6 +355,7 @@ function commonAction(id,value){
   if(page<3)page++
   else {draft.name=draft.name.trim();s=E.newGame(draft,prefs.mode);place='city';setMotion();save();window.scrollTo(0,0)}
   render()
+  if(s){modalPage='briefing';tools.briefing()}
   if(page===2)$('name').focus({preventScroll:true})
   break
  case 'back':page--;render();break
@@ -310,6 +386,7 @@ document.addEventListener('click',e=>{
  const button=e.target.closest('button[data-act]')
  if(!button||button.disabled)return
  const [id,value]=button.dataset.act.split(':')
+ rotateScenario()
  if(s){
    refreshTrades()
    if(!button.isConnected)return
@@ -522,7 +599,7 @@ function proposal(keep=false){
   ${d.importDeal&&d.quote.buyer?`<p class="small gold">This local buyer pays 30 days after delivery with a ${d.risk}% chance of paying only 80%. The overseas supplier still gets full payment on the terms below.</p>`:''}
   <strong>International payment terms</strong>
   <nav class="tabs">${E.terms.map((t,i)=>btn('pay:'+i,t.short,'tab '+(d.term.id===t.id?'active':''),d.quote.buyer&&!d.importDeal&&i!==2?'disabled':'')).join('')}</nav>
-  <div class="note"><h3>${d.term.name}</h3><p class="small">${termInfo(d)}</p></div>
+  <div class="note"><h3>${esc(d.term.name)}</h3><p class="small">${termInfo(d)}</p></div>
   ${d.agent?`<p class="small">As the seller’s agent, earn ${num(d.commission*100)}% of cross-border collections less freight, after delivery and payment. The trading parties pay all costs.</p>`:''}
   ${shipping(d)}
   <h3>Deal forecast</h3>
@@ -530,7 +607,7 @@ function proposal(keep=false){
   ${d.importDeal?`<details><summary>Model duty · base ${change(d.baseDuty)} · current ${change(d.dutyRate)}</summary>${tariffBox(d.tariff)}</details>`:''}
   ${!d.agent?row('Cash required',money(d.required,true),d.required>s.cash?'negative':'mint'):''}
   <p class="small muted">Reference rate on ${d.fxDate}. Foreign invoices use the available rate when paid. Local prices and freight lock at signing. Costs, duty and taxes are estimates. Recoverable taxes are not refunded in this exercise.</p>
-  <details><summary>What set the freight quote?</summary>${newsBox(d.impact,true)}<p>Brent daily move × 0.3 adds ${num(d.fuelPct*100)}% to base freight, capped at ±4%. All effects are simulated.</p></details>
+  <details><summary>What set the freight quote?</summary>${newsBox(d.impact,true)}<p>${beta?'Simulated marine fuel move':'Brent daily move'} × 0.3 adds ${num(d.fuelPct*100)}% to base freight, capped at ±4%. All effects are simulated.</p></details>
   ${d.required>s.cash?'<p class="negative">Insufficient working capital. Try a smaller lot or visit the bank to borrow.</p>':''}
   ${!d.agent&&!s.loan&&s.docs===5?btn('financequote',icon('bank')+' Take this quote to the bank'):''}
   ${prospects.quotation(s,d)}`,true)
@@ -604,7 +681,7 @@ function activeDeal(){
    if(d.stage===1)return header+`<div class="meter"><div id="countdown">${meter(d)}</div>${btn('skip','Skip to cargo ready')}</div><p>${d.quote.sellerName} needs five days to prepare this discounted order. Book freight when the goods are ready.</p>`
    return header+`<div class="meter"><div id="countdown">${meter(d)}</div>${btn('skip',d.stage===2?'Skip to arrival':'Skip to due date')}</div>
    <div class="note"><h3>${d.stage===2?'Shipment in transit':'Trade credit'}</h3><p>${d.stage===2?'The carrier has issued the on-board bill of lading. '+(d.term.id==='lc'?'The documents matched the letter of credit and the bank has paid.':'Use the shipment file to check the cargo documents.'):'Payment is due 30 days after delivery. An unpaid foreign invoice uses the available exchange rate at reconciliation.'}</p></div>
-   <p class="small">The clock runs while you’re away. Skipping moves your game clock forward. Market feeds always use real dates.</p>`
+   <p class="small">The clock runs while you’re away. Skipping moves your game clock forward. Market windows follow real time.</p>`
  }
  const r=cargoSteps(d)[d.stage]
  return header+`<div class="task">
@@ -622,7 +699,7 @@ function record(which){
  <h3>${d.product} · ${d.way}</h3><p>${d.from} → ${d.to}</p>
  <div class="list">
  ${row('Seller',d.importDeal?d.partner:local)}${row('Buyer',d.importDeal?local:d.partner)}
- ${row('HS reference',d.code)}${row('Order',num(d.qty,0)+' units')}${row('Term',d.incoterm)}${row('Payment',d.term.name)}${row('Ocean service',d.sailing.name+' · '+d.days+' days')}
+ ${row('HS reference',d.code)}${row('Order',num(d.qty,0)+' units')}${row('Term',d.incoterm)}${row('Payment',esc(d.term.name))}${row('Ocean service',esc(d.sailing.name)+' · '+d.days+' days')}
  ${row('Signed',date(d.start))}${d.depart?row('Departed',date(d.depart)):''}
  ${d.paid?row('Invoice settled',money(d.received,true)):''}
  ${d.end?row(d.agent?'Commission':'Net result',signed(d.net),d.net<0?'negative':'mint'):''}
@@ -670,6 +747,7 @@ function expireQuote(){
  show('Offer expired',`<p>The market just refreshed. Your unsigned quote has expired. Choose a new order to review its price and terms.</p>${primary('catalog','View new trades')}`)
 }
 function refreshTrades(){
+ rotateScenario()
  if(!s||!syncMarket(s))return
  save()
  el.querySelector('[data-act="resumequote"]')?.remove()
@@ -898,7 +976,7 @@ function playAction(id,value){
  case 'size':size=Math.min(Number(value),E.level(s));proposal(true);break
  case 'sign':
    if(previewDeal.market.key!==listings()[offerId].key)return expireQuote()
-   if(previewDeal.fxDate!==feed.fx.date){
+   if(previewDeal.fxDate!==feed.fx.date||previewDeal.cross!==price().cross){
     proposal(true)
     modal.querySelector('.modal-body').insertAdjacentHTML('beforeend','<p class="gold" role="alert">Quote updated. Review the new total before signing.</p>')
     modal.scrollTop=modal.scrollHeight
@@ -951,7 +1029,9 @@ function checkReview(){
  return true
 }
 setInterval(()=>{
- if(!s||document.hidden)return
+ if(document.hidden)return
+ rotateScenario()
+ if(!s)return
  refreshTrades()
  updateWorld()
  if(B.syncCredit(s)){save();render();toast(B.stages[s.loan.level-1].label+' · Check the bank.')}
@@ -970,4 +1050,5 @@ setInterval(()=>{
 setMotion()
 render()
 refresh()
-setInterval(refresh,120000)
+setInterval(refresh,beta?30*60000:120000)
+if(beta)document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshRates()})

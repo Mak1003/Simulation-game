@@ -48,7 +48,7 @@ export function offer(s,feed,id,size=1,pay=1,service=1,options={}){
  const days=normalDays+sailing.days+cargo.extraDays
  if(quote.buyer&&!importDeal)pay=2
  const term=terms[pay], impact=newsImpact(feed)
- const fuel=feed.quotes.find(q=>q.symbol==='BZ=F' && Date.now()/1000-q.time<7*86400)
+ const fuel=feed.quotes.find(q=>(q.symbol==='BZ=F'||q.symbol==='FUEL') && Date.now()/1000-q.time<7*86400)
  const fuelPct=fuel?Math.min(.04,Math.max(-.04,fuel.change*.003)):0
  const freight=round(shipping*rate*cargo.factor*sailing.factor*(1+impact.pct+fuelPct))
  const qty=baseQty*size

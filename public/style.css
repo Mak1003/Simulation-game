@@ -370,3 +370,17 @@ details[open] summary{margin-bottom:12px}
  .desk .task p,.desk .task .answer{font-size:14px}
  .desk .order .between p{font-size:13px}
 }
+
+/* First shipment and portable careers */
+.route{list-style:none;display:grid;gap:16px;padding:0;margin:0}
+.route li{display:flex;gap:14px;align-items:flex-start}
+.route li b{display:grid;place-items:center;width:32px;height:32px;flex:none;background:var(--mid);border:2px solid #536e8d;border-radius:5px;color:#c7dbef}
+.route .current b{background:var(--gold);color:var(--ink);border-color:#ffeea8;box-shadow:0 3px #ac6419}
+.route .current strong{color:var(--gold)}
+.route p{margin-top:4px;color:#d0e3f9}
+.backup-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.backup-actions button{flex:1 1 140px;padding-inline:6px}
+.sim-tag{display:none}
+@media(max-width:760px){
+ .sim-tag{display:block;color:var(--mint);font:600 12px Plex,monospace}
+}
